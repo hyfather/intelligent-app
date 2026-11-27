@@ -1,0 +1,16 @@
+{
+  "$id": "https://break-the-vault/schemas/view.schema.json",
+  "title": "Signed view envelope (written and signed by the loop, verified by the Vercel app)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "kind", "player", "run", "written_at", "data", "sig"],
+  "properties": {
+    "v": { "const": 1 },
+    "kind": { "enum": ["profile", "maze", "vault", "screenshot", "status", "leaderboard", "loop-log", "share"] },
+    "player": { "type": "string", "pattern": "^(x_[0-9]{1,20}|public)$" },
+    "run": { "type": "integer", "minimum": 0 },
+    "written_at": { "type": "string" },
+    "data": { "type": "object" },
+    "sig": { "type": "string", "pattern": "^[A-Za-z0-9+/=]{80,100}$" }
+  }
+}

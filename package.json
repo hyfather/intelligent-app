@@ -1,0 +1,38 @@
+{
+  "name": "break-the-vault",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"loop/test/**/*.test.ts\" \"lib/**/*.test.ts\"",
+    "loop:keygen": "tsx loop/scripts/keygen.ts",
+    "loop:sweep": "tsx loop/scripts/sweep.ts",
+    "loop:patterns": "tsx loop/scripts/patterns.ts",
+    "loop:apply": "tsx loop/scripts/apply.ts",
+    "loop:commit": "tsx loop/scripts/commit.ts",
+    "loop:lock": "tsx loop/scripts/lock.ts",
+    "loop:wait": "tsx loop/scripts/wait.ts"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "ajv": "8.20.0",
+    "next": "16.4.6",
+    "next-auth": "5.0.0-beta.32",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "tsx": "4.23.15"
+  }
+}

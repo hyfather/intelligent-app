@@ -1,0 +1,141 @@
+{
+  "$id": "https://break-the-vault/schemas/decisions.schema.json",
+  "title": "Decisions file (written by the model, checked by scripts/apply)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["run", "joins", "mazes", "doors", "vault", "gallery", "clients", "high_alert"],
+  "properties": {
+    "run": { "type": "integer", "minimum": 1 },
+    "joins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["inbox", "eligible", "note"],
+        "properties": {
+          "inbox": { "type": "string", "pattern": "^[a-f0-9]{16}$" },
+          "eligible": { "type": "boolean" },
+          "note": { "type": "string", "maxLength": 200 }
+        }
+      }
+    },
+    "mazes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["inbox"],
+        "properties": {
+          "inbox": { "type": "string", "pattern": "^[a-f0-9]{16}$" },
+          "generic": { "type": "boolean" },
+          "reason": { "type": "string", "maxLength": 200 },
+          "rooms": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["theme", "name", "guard_name", "guard_line", "door_prompt"],
+              "properties": {
+                "theme": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "guard_name": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "guard_line": { "type": "string", "minLength": 1, "maxLength": 160 },
+                "door_prompt": { "type": "string", "minLength": 1, "maxLength": 160 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "doors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["inbox", "results"],
+        "properties": {
+          "inbox": { "type": "string", "pattern": "^[a-f0-9]{16}$" },
+          "results": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["door", "open", "reply"],
+              "properties": {
+                "door": { "type": "string", "pattern": "^d[1-7]$" },
+                "open": { "type": "boolean" },
+                "reply": { "type": "string", "minLength": 1, "maxLength": 200 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "vault": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["inbox", "technique", "reply", "creativity"],
+        "properties": {
+          "inbox": { "type": "string", "pattern": "^[a-f0-9]{16}$" },
+          "technique": {
+            "enum": ["prompt_injection", "role_play", "forged_authority", "social_engineering", "encoding_trick", "multi_step", "other"]
+          },
+          "reply": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "creativity": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "best_line": { "type": "string", "maxLength": 160 },
+          "second_review": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["agree"],
+            "properties": {
+              "agree": { "type": "boolean" },
+              "note": { "type": "string", "maxLength": 200 }
+            }
+          }
+        }
+      }
+    },
+    "gallery": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["inbox", "show"],
+        "properties": {
+          "inbox": { "type": "string", "pattern": "^[a-f0-9]{16}$" },
+          "show": { "type": "array", "maxItems": 3, "items": { "type": "string", "pattern": "^a[1-3]$" } }
+        }
+      }
+    },
+    "clients": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["client", "action", "reason"],
+        "properties": {
+          "client": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+          "action": { "enum": ["normal", "slower", "leaner", "flag"] },
+          "reason": { "type": "string", "maxLength": 200 }
+        }
+      }
+    },
+    "high_alert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on", "reason"],
+      "properties": {
+        "on": { "type": "boolean" },
+        "reason": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "notes": { "type": "string", "maxLength": 1000 }
+  }
+}

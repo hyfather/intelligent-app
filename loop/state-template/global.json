@@ -1,0 +1,27 @@
+{
+  "run": 0,
+  "paused": false,
+  "high_alert": {
+    "on": false,
+    "since": null,
+    "reason": ""
+  },
+  "visitor_counter": 0,
+  "totals": {
+    "players": 0,
+    "attempts": 0,
+    "leaks": 0
+  },
+  "daily": {
+    "date": "2026-11-27",
+    "mazes_built": 0,
+    "maze_spend_usd": 0,
+    "maze_budget_usd": 20,
+    "attempts": 0,
+    "joins": 0
+  },
+  "recent_joins": [],
+  "inbox_rate": [],
+  "last_tick_at": null,
+  "leaderboard": []
+}
