@@ -1,7 +1,8 @@
 // The Intelligent App — a hand-drawn explainer.
 // Deterministic: drawScene(ctx, t) renders the frame at time t (seconds).
 // The diagram is revealed piece by piece: basic request path first, then each
-// surrounding system is introduced with its own short example.
+// surrounding system is introduced with its own short example. People build the
+// product; the loop runs the site and keeps it safe.
 (function () {
   'use strict';
   const W = 1920, H = 1080;
@@ -166,7 +167,7 @@
     'fe-queue':     { from: 'fe',    to: 'queue',   a: [330, 440],  b: [330, 535],  bend: -5,  arrows: 'both' },
     'queue-core':   { from: 'queue', to: 'core',    a: [450, 640],  b: [725, 640],  bend: 9,   arrows: 'both' },
     'core-db':      { from: 'core',  to: 'db',      a: [960, 865],  b: [960, 943],  bend: 0,   arrows: 'both', label: ['Manage all state (R+W)'], lp: [990, 912], align: 'left' },
-    'core-support': { from: 'core',  to: 'support', a: [1195, 740], b: [1625, 786], bend: -14, arrows: 'both', label: ['Handle edge cases via email'], lp: [1410, 719] },
+    'support-core': { from: 'support', to: 'core',  a: [1625, 786], b: [1195, 740], bend: 14,  arrows: 'b', label: ['Pull reports of site instability'], lp: [1412, 816] },
     'core-third':   { from: 'core',  to: 'third',   a: [1195, 830], b: [1495, 986], bend: -12, arrows: 'b', label: ['Sandboxed integrations'], lp: [1262, 970] },
     'core-obs':     { from: 'core',  to: 'obs',     a: [1195, 560], b: [1635, 580], bend: -10, arrows: 'b', label: ['See production logs and metrics,', 'business indicators, usage analytics'], lp: [1415, 514] },
     'core-deploy':  { from: 'core',  to: 'deploy',  a: [1195, 440], b: [1555, 386], bend: -8,  arrows: 'b', label: ['Site Reliability'], lp: [1362, 376] },
@@ -207,18 +208,20 @@
   const clearThoughts = t => { for (const th of THOUGHT) if (th.out === Infinity) th.out = t; };
   const actor = (kind, lines, t) => ACTORS.push({ kind, lines, t0: t, out: Infinity });
   const actorOut = t => { ACTORS[ACTORS.length - 1].out = t; };
+  const UNDER = []; // hand-drawn underline beneath whichever goal is in play
+  const underline = (goal, t) => UNDER.push({ goal, t0: t, out: Infinity });
+  const underlineOut = t => { for (const u of UNDER) if (u.out === Infinity) u.out = t; };
 
   // camera shots: [world x, world y, zoom]
   const SHOT = {
     users:  [400, 250, 1.3],
     left:   [470, 420, 1.0],
     basic:  [640, 600, 0.84],
-    think:  [840, 670, 1.0],
-    people: [1420, 690, 1.05],
-    wide:   [1000, 600, 0.84],
-    vendor: [1380, 720, 0.95],
-    watch:  [1465, 520, 1.0],
+    path:   [560, 425, 1.18],
+    think:  [900, 655, 1.06],
+    vendor: [1440, 720, 0.97],
     git:    [1600, 430, 0.92],
+    watch:  [1465, 520, 1.0],
     all:    [1172, 588, 0.81],
   };
   const drift = (s, k) => [s[0], s[1], s[2] * k];
@@ -228,7 +231,7 @@
     // --- the basic path draws itself ---
     cam(4.6, SHOT.users); cam(8.4, drift(SHOT.users, 1.03));
     node('users', 5.0);
-    cap(5.4, 'It begins with someone asking for something.', 3.4);
+    cap(5.4, 'Every visit begins with a request, from a person or an AI agent.', 3.4);
     edge('users-fe', 6.8); node('fe', 7.3);
     edge('fe-queue', 8.8); node('queue', 9.3);
     cam(11.6, SHOT.left);
@@ -237,122 +240,118 @@
     cam(12.4, drift(SHOT.left, 1.0)); cam(16.2, SHOT.basic);
     cap(13.3, 'At the center, a model runs in a loop.', 3.5);
     goalsT = 16.6;
-    cap(17.2, 'It has two goals: keep the site up, and carry out the business logic.', 3.9);
+    cap(17.2, 'It has two jobs: keep the site up, and carry out the business logic.', 3.9);
     edge('core-db', 20.6); node('db', 21.1);
-    cap(21.6, 'Everything it knows is kept in one database.', 3.4);
+    cap(21.6, 'It reads and writes all of the app\u2019s state in one database.', 3.4);
     cam(25.4, drift(SHOT.basic, 1.02));
 
-    // --- 1: Alice reads her order ---
+    // --- 1: Alice reads her order (goal 2: execute the business logic) ---
     actor('person', ['alice'], 25.2);
     cap(25.4, 'Alice wants to see her order.', 3.2);
-    let x = requestIn(26.6, 1.2, 'GET /orders/1042');                         // reaches the core ≈ 31.2
-    cap(29.2, 'Her request waits its turn, then reaches the loop.', 3.4);
-    cam(29.6, drift(SHOT.basic, 1.02)); cam(32.8, SHOT.think);
-    think(0, x + 0.4, 'who is asking?', { a: 'alice', ta: x + 1.4, mark: 'ok', tm: x + 1.9 });
-    cap(x + 1.7, 'First, the model works out who is asking.', 3.4);
-    think(1, x + 3.5, 'is it her order?', { a: 'yes', ta: x + 6.1, mark: 'ok', tm: x + 6.5 });
-    send('core', 'db', x + 4.1, 0.8, null, C.blue); send('db', 'core', x + 5.1, 0.8, null, C.blue);
-    cap(x + 5.5, 'It reads the order, and checks that it is hers.', 3.5);
-    think(2, x + 7.7, 'write the reply');
-    cam(x + 9.2, drift(SHOT.think, 1.02));
-    cap(x + 9.4, 'Then it writes the response itself.', 3.5);
-    x = responseOut(x + 9.3, 1.2, '200 OK', C.green);                          // back at the user ≈ 44.5
-    cam(x - 0.8, SHOT.basic);
-    cap(x + 0.4, 'A request comes in. A response goes out.', 3.4);
-    clearThoughts(x + 0.6); actorOut(x + 2.2);
-    let T = x + 4.4;                                                           // ≈ 48.9
+    cam(25.6, drift(SHOT.basic, 1.02)); cam(28.4, SHOT.path);
+    let x = requestIn(27.4, 1.2, 'GET /orders/1042');                          // reaches the core ≈ 31.8
+    cap(29.6, 'Her request waits its turn, then reaches the loop.', 3.4);
+    cam(x - 1.4, drift(SHOT.path, 1.02)); cam(x + 1.6, SHOT.think);
+    underline(2, x + 0.3);
+    think(0, x + 0.6, 'who is asking?', { a: 'alice', ta: x + 1.6, mark: 'ok', tm: x + 2.1 });
+    cap(x + 1.5, 'First, the model works out who is asking.', 3.4);
+    think(1, x + 3.9, 'is it her order?', { a: 'yes', ta: x + 6.5, mark: 'ok', tm: x + 6.9 });
+    send('core', 'db', x + 4.5, 0.8, null, C.blue); send('db', 'core', x + 5.5, 0.8, null, C.blue);
+    cap(x + 5.3, 'It reads the order, and checks that it is hers.', 3.5);
+    think(2, x + 8.1, 'write the reply');
+    cap(x + 9.3, 'Then it writes the HTTP response itself.', 3.5);
+    cam(x + 9.6, drift(SHOT.think, 1.02)); cam(x + 12.4, SHOT.path);
+    x = responseOut(x + 9.9, 1.2, '200 OK', C.green);
+    cap(x - 0.6, 'A request comes in. A response goes out.', 3.4);
+    clearThoughts(x + 0.8); actorOut(x + 2.6);
+    let T = x + 3.6;
 
-    // --- 2: Bob is not allowed ---
+    // --- 2: keeping it safe: Bob is not allowed ---
     actor('person', ['bob'], T);
-    cap(T + 0.2, 'Not everyone is allowed to do everything.', 3.3);
-    cam(T + 3.6, drift(SHOT.basic, 1.02));
-    x = requestIn(T + 1.4, 1.0, 'DELETE /users/88', C.blue, 0.5);
+    cap(T + 0.2, 'Running a site also means keeping it safe.', 3.4);
+    cam(T + 0.2, drift(SHOT.path, 1.02));
+    x = requestIn(T + 1.6, 1.0, 'DELETE /users/88', C.blue, 0.5);
     cap(T + 3.9, 'Bob can only view. He asks to delete an account.', 3.5);
-    cam(x + 1.2, SHOT.think);
-    think(0, x + 0.3, 'who is asking?', { a: 'bob', ta: x + 1.1, mark: 'ok', tm: x + 1.5 });
-    think(1, x + 2.3, 'may he delete?', { a: 'no', ta: x + 4.6, mark: 'fail', tm: x + 5.0 });
-    send('core', 'db', x + 2.8, 0.7, null, C.blue); send('db', 'core', x + 3.7, 0.7, null, C.blue);
-    cap(x + 2.9, 'The model looks up his role.', 3.3);
-    think(2, x + 5.7, 'refuse the request');
-    cam(x + 6.5, drift(SHOT.think, 1.02));
-    cap(x + 6.7, 'It refuses, and nothing is changed.', 3.5);
-    x = responseOut(x + 6.5, 1.0, '403 Forbidden', C.red);
-    cam(x - 0.4, SHOT.basic);
-    clearThoughts(x + 0.4); actorOut(x + 0.8);
-    T = x + 1.4;
+    cam(x - 1.2, drift(SHOT.path, 1.03)); cam(x + 1.6, SHOT.think);
+    think(0, x + 0.4, 'who is asking?', { a: 'bob', ta: x + 1.2, mark: 'ok', tm: x + 1.6 });
+    think(1, x + 2.6, 'may he delete?', { a: 'no', ta: x + 4.9, mark: 'fail', tm: x + 5.3 });
+    send('core', 'db', x + 3.1, 0.7, null, C.blue); send('db', 'core', x + 4.0, 0.7, null, C.blue);
+    cap(x + 2.6, 'The model looks up his role.', 3.3);
+    think(2, x + 6.0, 'refuse the request');
+    cap(x + 6.4, 'It refuses, and nothing is changed.', 3.5);
+    cam(x + 6.9, drift(SHOT.think, 1.02)); cam(x + 9.7, SHOT.path);
+    x = responseOut(x + 7.2, 1.0, '403 Forbidden', C.red);
+    clearThoughts(x + 0.5); actorOut(x + 1.0);
+    T = x + 1.8;
 
-    // --- 3: people, through the support portal ---
-    cap(T, 'Some requests are too unusual to decide alone.', 3.5);
-    cam(T + 0.4, drift(SHOT.basic, 1.0)); cam(T + 3.4, SHOT.people);
-    edge('core-support', T + 2.2); node('support', T + 2.8);
-    cap(T + 4.0, 'So the loop can reach people, through a support portal.', 3.5);
-    cam(T + 7.0, drift(SHOT.people, 1.02)); cam(T + 10.0, SHOT.wide);
-    actor('robot', ['shopping', 'agent'], T + 8.0);
-    cap(T + 8.2, 'A shopping agent asks for a $640 refund.', 3.5);
-    x = requestIn(T + 9.4, 1.0, 'POST /refunds  $640', C.blue, 0.5);
-    think(0, x + 0.3, 'refund of $640?', { a: 'too large', ta: x + 1.2, mark: 'warn', tm: x + 1.6 });
-    cap(x + 0.5, 'That is over the limit, so the loop emails a person.', 3.7);
-    const ask = think(1, x + 2.5, 'ask a human', { wait: [x + 4.4, x + 7.8], a: 'approved', ta: x + 7.9, mark: 'ok', tm: x + 8.3 });
-    send('core', 'support', x + 2.9, 1.4, 'please review', C.orange);
-    cap(x + 4.7, 'Then it waits for an answer.', 3.1);
-    send('support', 'core', x + 6.3, 1.4, 'approved', C.green);
-    T = x + 8.9; void ask;
+    // --- 3: vendors, behind sandboxed integrations ---
+    cap(T, 'Some requests need services outside the app.', 3.5);
+    cam(T + 0.3, drift(SHOT.path, 1.02)); cam(T + 3.5, SHOT.vendor);
+    edge('core-third', T + 2.4); node('third', T + 3.0);
+    cap(T + 4.2, 'It reaches those vendors through sandboxed integrations.', 3.7);
+    cap(T + 8.4, 'A shopping agent places an order.', 3.2);
+    x = send('queue', 'core', T + 8.8, 1.3, 'POST /orders  (agent)', C.blue);
+    think(0, x + 0.4, 'who is asking?', { a: 'an agent', ta: x + 1.2, mark: 'ok', tm: x + 1.7 });
+    think(1, x + 2.5, 'may it buy?', { a: 'yes', ta: x + 4.6, mark: 'ok', tm: x + 5.0 });
+    send('core', 'db', x + 2.9, 0.7, null, C.blue); send('db', 'core', x + 3.8, 0.7, null, C.blue);
+    cap(x + 2.0, 'The loop checks what the agent is allowed to do.', 3.5);
+    think(2, x + 5.8, 'charge the card', { mark: 'ok', tm: x + 8.9 });
+    send('core', 'third', x + 6.3, 1.3, 'charge $48', C.blue); send('third', 'core', x + 7.9, 0.8, null, C.green);
+    cap(x + 6.0, 'It charges the card through a payment vendor.', 3.5);
+    think(3, x + 9.5, 'save the order', { mark: 'ok', tm: x + 10.6 });
+    send('core', 'db', x + 9.7, 0.7, null, C.blue);
+    cap(x + 9.9, 'Then it saves the order, and answers.', 3.4);
+    x = send('core', 'queue', x + 11.2, 1.3, '201 Created', C.green);
+    clearThoughts(x + 0.6);
+    cam(x + 0.8, drift(SHOT.vendor, 1.02));
+    T = x + 1.6;
 
-    // --- 4: vendors ---
-    cap(T, 'To move real money, it needs the outside world.', 3.5);
-    cam(T + 0.2, drift(SHOT.wide, 1.0)); cam(T + 3.2, SHOT.vendor);
-    edge('core-third', T + 1.6); node('third', T + 2.2);
-    cap(T + 4.0, 'Vendors are reached through sandboxed integrations.', 3.5);
-    think(2, T + 4.6, 'pay with Stripe', { mark: 'ok', tm: T + 7.7 });
-    send('core', 'third', T + 5.2, 1.3, 'refund $640', C.blue); send('third', 'core', T + 6.7, 0.8, null, C.green);
-    think(3, T + 8.2, 'save the result', { mark: 'ok', tm: T + 9.3 });
-    send('core', 'db', T + 8.4, 0.7, null, C.blue);
-    cap(T + 8.2, 'It pays, records the result, and answers.', 3.5);
-    cam(T + 8.3, drift(SHOT.vendor, 1.02)); cam(T + 11.3, SHOT.wide);
-    x = responseOut(T + 10.0, 1.0, '200 OK · refunded', C.green);
-    clearThoughts(x + 0.4); actorOut(x + 0.8);
-    T = x + 1.4;
+    // --- 4: people build the product; the loop only runs it ---
+    underlineOut(T);
+    cap(T, 'The loop does not build the product. People do.', 3.7);
+    cam(T + 0.4, drift(SHOT.vendor, 1.02)); cam(T + 3.6, SHOT.git);
+    node('team', T + 2.2); node('github', T + 3.0); edge('team-github', T + 3.9);
+    cap(T + 4.2, 'Product and engineering teams push new features and new logic through git.', 4.3);
+    send('team', 'github', T + 5.8, 1.2, 'new feature', C.ink);
+    edge('core-github', T + 8.2);
+    cap(T + 9.0, 'The loop only runs that code, inside a sandbox.', 3.7);
+    send('core', 'github', T + 10.2, 0.9, null, C.blue); send('github', 'core', T + 11.3, 0.9, null, C.blue);
+    cam(T + 12.8, drift(SHOT.git, 1.02));
+    T = T + 13.2;
 
-    // --- 5: watching over the site ---
-    cap(T, 'The same loop also watches over the site.', 3.5);
-    cam(T + 0.2, drift(SHOT.wide, 1.0)); cam(T + 3.2, SHOT.watch);
-    edge('core-obs', T + 1.2); node('obs', T + 1.8);
-    edge('core-deploy', T + 3.2); node('deploy', T + 3.8);
-    cap(T + 4.2, 'It reads the logs and the metrics.', 3.4);
-    sparkT = [T + 4.8, T + 5.8, T + 12.4];
-    send('obs', 'core', T + 7.0, 0.9, null, C.red);
-    think(0, T + 8.1, 'errors are rising', { mark: 'warn', tm: T + 8.8 });
-    think(1, T + 9.2, 'since the last release');
-    cap(T + 8.4, 'When a release goes wrong, it rolls production back.', 3.8);
-    think(2, T + 10.2, 'roll it back', { mark: 'ok', tm: T + 12.2 });
-    send('core', 'deploy', T + 10.6, 1.3, 'roll back', C.blue);
-    deployOkT = T + 12.1;
-    clearThoughts(T + 14.2);
-    cam(T + 14.4, drift(SHOT.watch, 1.02));
-    T = T + 14.6;
-
-    // --- 6: people set the direction ---
-    cap(T, 'People still set the direction, by pushing new logic through git.', 4.0);
-    cam(T + 3.2, SHOT.git);
-    edge('core-github', T + 1.0); node('github', T + 1.6);
-    node('team', T + 2.8); edge('team-github', T + 3.6);
-    send('team', 'github', T + 4.6, 1.1, 'new feature', C.ink);
-    send('github', 'core', T + 6.0, 1.2, 'new feature', C.ink);
-    cap(T + 4.8, 'The loop tries each change in a sandbox before it goes live.', 3.9);
-    think(0, T + 7.4, 'new logic arrived');
-    think(1, T + 8.2, 'test it in the sandbox', { mark: 'ok', tm: T + 10.6 });
-    send('core', 'github', T + 8.6, 0.8, null, C.blue); send('github', 'core', T + 9.6, 0.8, null, C.green);
-    cam(T + 10.8, drift(SHOT.git, 1.02));
-    T = T + 11.0;
+    // --- 5: goal 1, keep the site up ---
+    cap(T, 'Its other job is to keep the site up.', 3.4);
+    underline(1, T + 0.5);
+    cam(T + 3.4, SHOT.watch);
+    edge('core-obs', T + 1.8); node('obs', T + 2.4);
+    cap(T + 3.9, 'It watches the logs, the metrics and the business numbers.', 3.8);
+    sparkT = [T + 4.4, T + 6.2, T + 19.9];
+    send('obs', 'core', T + 7.4, 0.9, null, C.red);
+    think(0, T + 8.5, 'errors are rising', { mark: 'warn', tm: T + 9.2 });
+    node('support', T + 8.8); edge('support-core', T + 9.6);
+    cap(T + 8.6, 'It also pulls in reports of trouble from the support portal.', 4.0);
+    send('support', 'core', T + 11.2, 1.5, 'checkout is failing', C.orange);
+    send('support', 'core', T + 12.4, 1.5, 'cannot pay', C.orange);
+    think(1, T + 13.0, 'people report it too', { mark: 'warn', tm: T + 14.0 });
+    cap(T + 13.2, 'Both point to the latest release.', 3.2);
+    think(2, T + 14.8, 'began with the last release');
+    edge('core-deploy', T + 15.8); node('deploy', T + 16.4);
+    cap(T + 16.8, 'So it rolls production back, and the site recovers.', 3.9);
+    think(3, T + 17.6, 'roll it back', { mark: 'ok', tm: T + 19.6 });
+    send('core', 'deploy', T + 18.1, 1.3, 'roll back', C.blue);
+    deployOkT = T + 19.5;
+    clearThoughts(T + 22.2);
+    cam(T + 22.0, drift(SHOT.watch, 1.02));
+    T = T + 22.4;
 
     // --- finale: pull back to the whole picture ---
     cam(T + 5.0, SHOT.all);
-    clearThoughts(T + 0.6);
+    underline(2, T + 4.2);
     ambientT = T + 3.2;
-    cap(T + 3.2, 'Every request is one pass of the loop.', 3.8);
-    cap(T + 7.6, 'The faster the model thinks, the faster the app responds.', 4.2);
-    creditT = T + 8.0;
-    endT = T + 12.2;
+    cap(T + 3.0, 'People build the product. The loop runs the site and keeps it safe.', 4.5);
+    cap(T + 8.1, 'The faster the model thinks, the faster the app responds.', 4.2);
+    creditT = T + 8.5;
+    endT = T + 12.8;
     cam(endT + 1, drift(SHOT.all, 0.985));
   })();
   const DUR = Math.ceil((endT + 1.1) * 10) / 10;
@@ -420,12 +419,19 @@
       e.headB = arrowHead(e.b, Math.atan2(e.b[1] - e.c[1], e.b[0] - e.c[0]));
       if (e.arrows === 'both') e.headA = arrowHead(e.a, Math.atan2(e.a[1] - e.c[1], e.a[0] - e.c[0]));
     }
+    // underlines for the two goals
+    ctx.font = `25px ${HAND}`;
+    for (const u of UNDER) {
+      const c = NODES.core, w = ctx.measureText(u.goal === 1 ? '1. Keep the site up' : '2. Execute core business logic').width;
+      const yy = c.y - c.h / 2 + (u.goal === 1 ? 245 : 279);
+      u.shape = roughLine([c.x - w / 2 - 4, yy], [c.x + w / 2 + 4, yy + 1], 0.9);
+    }
     // notes carried along the arrows
-    ctx.font = `23px ${HAND}`;
+    ctx.font = `25px ${HAND}`;
     const noteCache = {};
     for (const k of [...TOK, ...PARK]) {
       if (!k.text) continue;
-      if (!noteCache[k.text]) { const w = ctx.measureText(k.text).width + 34; noteCache[k.text] = { w, shape: roughRect(-w / 2, -21, w, 42, 12, 1.0) }; }
+      if (!noteCache[k.text]) { const w = ctx.measureText(k.text).width + 36; noteCache[k.text] = { w, shape: roughRect(-w / 2, -22, w, 44, 12, 1.0) }; }
       k.note = noteCache[k.text];
     }
     // ticks, crosses, exclamation marks for the model's notes
@@ -589,6 +595,15 @@
     hand(ctx, '1. Keep the site up', n.x, y + 236, 25, C.blue, 'center', prog(t, goalsT + 0.6, 0.8));
     hand(ctx, '2. Execute core business logic', n.x, y + 270, 25, C.blue, 'center', prog(t, goalsT + 1.5, 1.0));
 
+    for (const u of UNDER) {
+      if (t < u.t0) continue;
+      const ua = 1 - ss(u.out, u.out + 0.7, t);
+      if (ua <= 0) continue;
+      ctx.save(); ctx.globalAlpha = ua; ctx.strokeStyle = C.blue; ctx.lineWidth = 2.6;
+      drawShape(ctx, u.shape, ease(prog(t, u.t0, 0.7)));
+      ctx.restore();
+    }
+
     // the model's working notes
     let any = false;
     for (const th of THOUGHT) {
@@ -655,10 +670,10 @@
     ctx.save();
     ctx.translate(x, y); ctx.rotate(rot); ctx.scale(scale, scale);
     ctx.globalAlpha = alpha;
-    ctx.beginPath(); ctx.roundRect(-k.note.w / 2, -21, k.note.w, 42, 12); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-k.note.w / 2, -22, k.note.w, 44, 12); ctx.fillStyle = '#ffffff'; ctx.fill();
     ctx.strokeStyle = k.color; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
     drawShape(ctx, k.note.shape, 1);
-    ctx.font = `23px ${HAND}`; ctx.fillStyle = k.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `25px ${HAND}`; ctx.fillStyle = k.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(k.text, 0, 1);
     ctx.restore();
   }
