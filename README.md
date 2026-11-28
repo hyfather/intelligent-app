@@ -1,12 +1,12 @@
 # The Intelligent App: animated explainer
 
-`intelligent-app-request-lifecycle.mp4` is a hand-drawn explainer of a web app whose core is an agentic loop, about 2 minutes 20 seconds at 1080p. It is drawn in the style of the original whiteboard sketch: ink lines that draw themselves on, handwritten labels, and one caption at a time along the bottom.
+`intelligent-app-request-lifecycle.mp4` is a hand-drawn explainer of a web app whose core is an agentic loop, about 2 minutes 25 seconds at 1080p. It is drawn in the style of the original whiteboard sketch: ink lines that draw themselves on, handwritten labels, and one caption at a time along the bottom.
 
 The message: people build the product; the loop runs the site and keeps it safe. The diagram is revealed in stages, each with its own short example:
 
 1. The basic path draws itself: Users & Agents → Frontend → Queue → Core Agentic Loop → DB.
 2. Alice reads her order. The model works out who is asking, checks the order is hers, and writes the HTTP response (200).
-3. Keeping it safe: Bob, a viewer, tries to delete an account. The model looks up his role and refuses (403).
+3. Keeping it safe: a request arrives with Alice's valid login, asking to change her email, but from an unfamiliar IP address in a country she does not usually sign in from. The loop asks for proof and changes nothing (401).
 4. 3rd Party APIs appear. A shopping agent places an order; the loop checks what the agent may do, charges the card through a sandboxed vendor integration, saves the order and answers (201).
 5. GitHub/CI and the engineering team appear. People build the product and push it through git; the loop only runs that code, inside a sandbox.
 6. Keeping the site up: Observability, the Support Portal and Deployment appear. Errors rise, trouble reports are pulled in from the support portal, both point to the latest release, and the loop rolls production back.

@@ -266,23 +266,25 @@
     clearThoughts(x + 0.8); actorOut(x + 2.6);
     let T = x + 3.6;
 
-    // --- 2: keeping it safe: Bob is not allowed ---
-    actor('person', ['bob'], T);
+    // --- 2: keeping it safe: Alice's login, but from an unfamiliar IP ---
+    actor('person', ['alice?', 'unknown IP'], T);
     cap(T + 0.2, 'Running a site also means keeping it safe.', 3.4);
     cam(T + 0.2, drift(SHOT.path, 1.02));
-    x = requestIn(T + 1.6, 1.0, 'DELETE /users/88', C.blue, 0.5);
-    cap(T + 3.9, 'Bob can only view. He asks to delete an account.', 3.5);
+    x = requestIn(T + 1.6, 1.0, 'POST /account/email', C.blue, 0.5);
+    cap(T + 3.9, 'A request arrives with Alice\u2019s login, asking to change her email.', 3.8);
     cam(x - 1.2, drift(SHOT.path, 1.03)); cam(x + 1.6, SHOT.think);
-    think(0, x + 0.4, 'who is asking?', { a: 'bob', ta: x + 1.2, mark: 'ok', tm: x + 1.6 });
-    think(1, x + 2.6, 'may he delete?', { a: 'no', ta: x + 4.9, mark: 'fail', tm: x + 5.3 });
-    send('core', 'db', x + 3.1, 0.7, null, C.blue); send('db', 'core', x + 4.0, 0.7, null, C.blue);
-    cap(x + 2.6, 'The model looks up his role.', 3.3);
-    think(2, x + 6.0, 'refuse the request');
-    cap(x + 6.4, 'It refuses, and nothing is changed.', 3.5);
-    cam(x + 6.9, drift(SHOT.think, 1.02)); cam(x + 9.7, SHOT.path);
-    x = responseOut(x + 7.2, 1.0, '403 Forbidden', C.red);
-    clearThoughts(x + 0.5); actorOut(x + 1.0);
-    T = x + 1.8;
+    think(0, x + 0.4, 'who is asking?', { a: 'alice', ta: x + 1.2, mark: 'ok', tm: x + 1.6 });
+    think(1, x + 2.8, 'from where?', { a: 'unknown IP', ta: x + 5.1, mark: 'warn', tm: x + 5.5 });
+    send('core', 'db', x + 3.3, 0.7, null, C.blue); send('db', 'core', x + 4.2, 0.7, null, C.blue);
+    cap(x + 2.8, 'The login is valid. But the call comes from an unfamiliar IP address.', 4.0);
+    think(2, x + 6.3, 'her usual country?', { a: 'no', ta: x + 7.2, mark: 'fail', tm: x + 7.6 });
+    cap(x + 7.2, 'It is not where she usually signs in from.', 3.3);
+    think(3, x + 8.6, 'ask for proof first');
+    cap(x + 10.8, 'So the loop asks for proof, and changes nothing.', 3.6);
+    cam(x + 9.6, drift(SHOT.think, 1.02)); cam(x + 12.4, SHOT.path);
+    x = responseOut(x + 10.0, 1.0, '401 verify it is you', C.orange);
+    clearThoughts(x + 0.9); actorOut(x + 1.4);
+    T = x + 2.4;
 
     // --- 3: vendors, behind sandboxed integrations ---
     cap(T, 'Some requests need services outside the app.', 3.5);
