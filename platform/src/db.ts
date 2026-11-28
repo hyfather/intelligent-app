@@ -53,7 +53,15 @@ CREATE TABLE IF NOT EXISTS kv (
 CREATE TABLE IF NOT EXISTS cache (
   key        TEXT PRIMARY KEY,
   response   TEXT NOT NULL,
-  expires_at INTEGER NOT NULL
+  expires_at INTEGER NOT NULL,
+  deps       TEXT NOT NULL DEFAULT '{}'   -- {namespace: epoch} the response was computed from
+);
+
+-- Bumped on every committed write to a namespace; cached responses that read
+-- an older epoch of a namespace are no longer served.
+CREATE TABLE IF NOT EXISTS ns_epoch (
+  ns    TEXT PRIMARY KEY,
+  epoch INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS knobs (
@@ -115,7 +123,27 @@ export function openDb(dataDir: string): DB {
     PRAGMA temp_store = MEMORY;
   `);
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+function migrate(db: DB): void {
+  const cols = (db.prepare("PRAGMA table_info(cache)").all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes("deps")) db.exec("ALTER TABLE cache ADD COLUMN deps TEXT NOT NULL DEFAULT '{}'");
+}
+
+export function epochs(db: DB, namespaces: string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const ns of namespaces) {
+    const r = db.prepare("SELECT epoch FROM ns_epoch WHERE ns = ?").get(ns) as { epoch: number } | undefined;
+    out[ns] = r?.epoch ?? 0;
+  }
+  return out;
+}
+
+// Monotonic: changes whenever any namespace is written.
+export function globalEpoch(db: DB): number {
+  return (db.prepare("SELECT COALESCE(SUM(epoch), 0) AS e FROM ns_epoch").get() as { e: number }).e;
 }
 
 // BEGIN IMMEDIATE takes the write lock up front, so two processes never both

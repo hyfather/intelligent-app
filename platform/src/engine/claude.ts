@@ -13,7 +13,7 @@ import {
 import type { Config } from "../config.ts";
 import { log } from "../log.ts";
 import { runTool, type ToolContext } from "../tools.ts";
-import type { Engine, EngineResult, Profile } from "./types.ts";
+import type { Engine, EngineResult, Profile, RunLimits } from "./types.ts";
 
 // Claude Code as the request handler, via the Claude Agent SDK.
 //
@@ -32,11 +32,15 @@ import type { Engine, EngineResult, Profile } from "./types.ts";
 
 export class EngineError extends Error {
   retryable: boolean;
-  constructor(message: string, retryable: boolean) {
+  auth: boolean; // the model could not be reached with the configured credentials
+  constructor(message: string, retryable: boolean, auth = false) {
     super(message);
     this.retryable = retryable;
+    this.auth = auth;
   }
 }
+
+const AUTH_FAILURE = /not logged in|please run \/login|invalid (x-)?api[ -]?key|authentication|unauthorized|\b401\b|could not load credentials|security token/i;
 
 interface Holder {
   ctx: ToolContext | null;
@@ -47,7 +51,12 @@ interface Spare {
   holder: Holder;
   warm: Promise<WarmQuery>;
   ready: boolean;
+  bornAt: number;
 }
+
+// Idle spares are replaced after this long, so a long-quiet site doesn't answer
+// its next request with a process holding stale connections or credentials.
+const SPARE_MAX_AGE_MS = Number(process.env.IA_SPARE_MAX_AGE_S ?? 900) * 1000;
 
 // Only what Claude Code needs to authenticate and reach the API. The app's own
 // secrets (egress credentials, webhook URLs) stay in this process.
@@ -61,6 +70,7 @@ export class ClaudeEngine implements Engine {
   private failures = new Map<string, number>();
   private refillTimers = new Map<string, NodeJS.Timeout>();
   private closed = false;
+  private sweeper: NodeJS.Timeout;
   private scratch: string;
   private env: Record<string, string>;
 
@@ -74,6 +84,20 @@ export class ClaudeEngine implements Engine {
     this.env.CLAUDE_AGENT_SDK_CLIENT_APP = "intelligent-app/0.1";
     // No auto-updater, telemetry or other background traffic from each process.
     this.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC ??= "1";
+    this.sweeper = setInterval(() => this.recycle(), 60_000).unref();
+  }
+
+  private recycle(): void {
+    const now = Date.now();
+    for (const [key, list] of this.spares) {
+      for (const s of [...list]) {
+        if (s.ready && now - s.bornAt > SPARE_MAX_AGE_MS) {
+          list.splice(list.indexOf(s), 1);
+          this.discard(s);
+        }
+      }
+      this.refill(key);
+    }
   }
 
   private options(profile: Profile, holder: Holder): Options {
@@ -140,7 +164,7 @@ export class ClaudeEngine implements Engine {
 
   private spawn(profile: Profile, list: Spare[]): Spare {
     const holder: Holder = { ctx: null, abort: new AbortController() };
-    const spare: Spare = { holder, warm: null as unknown as Promise<WarmQuery>, ready: false };
+    const spare: Spare = { holder, warm: null as unknown as Promise<WarmQuery>, ready: false, bornAt: Date.now() };
     spare.warm = startup({ options: this.options(profile, holder), initializeTimeoutMs: 60_000 });
     spare.warm.then(
       () => {
@@ -158,7 +182,8 @@ export class ClaudeEngine implements Engine {
     return spare;
   }
 
-  async run(profile: Profile, userMessage: string, ctx: ToolContext, signal: AbortSignal): Promise<EngineResult> {
+  async run(profile: Profile, userMessage: string, ctx: ToolContext, signal: AbortSignal, limits: RunLimits = {}): Promise<EngineResult> {
+    const maxTurns = Math.min(limits.maxTurns ?? profile.maxTurns, profile.maxTurns);
     let q: Query | null = null;
     let holder: Holder | null = null;
     let warm = false;
@@ -191,14 +216,22 @@ export class ClaudeEngine implements Engine {
     };
     signal.addEventListener("abort", onAbort, { once: true });
     let result: SDKResultMessage | null = null;
+    // One model turn can arrive as several assistant messages (one per content
+    // block) sharing a message id, so count distinct ids.
+    const turnIds = new Set<string>();
     try {
       for await (const m of q) {
+        if (m.type === "assistant" && !m.parent_tool_use_id) {
+          turnIds.add(m.message.id);
+          if (turnIds.size > maxTurns) throw new EngineError(`error_max_turns: route limit of ${maxTurns}`, false);
+        }
         if (m.type === "result") {
           result = m;
           break;
         }
       }
     } catch (e) {
+      if (e instanceof EngineError) throw e;
       if (signal.aborted) throw new EngineError("timed out", false);
       throw new EngineError(`claude code failed: ${(e as Error).message}`, true);
     } finally {
@@ -218,8 +251,9 @@ export class ClaudeEngine implements Engine {
       cache_read_tokens: result.usage?.cache_read_input_tokens ?? 0,
     };
     if (result.subtype !== "success" || result.is_error || result.structured_output === undefined) {
-      const detail = result.subtype === "success" ? result.result : (result as { errors?: string[] }).errors?.join("; ");
-      const err = new EngineError(`${result.subtype}: ${String(detail ?? "").slice(0, 300)}`, false);
+      const detail = String((result.subtype === "success" ? result.result : (result as { errors?: string[] }).errors?.join("; ")) ?? "");
+      const auth = result.is_error && AUTH_FAILURE.test(detail);
+      const err = new EngineError(`${result.subtype}: ${detail.slice(0, 300)}`, false, auth);
       (err as EngineError & { stats?: unknown }).stats = stats;
       throw err;
     }
@@ -228,6 +262,7 @@ export class ClaudeEngine implements Engine {
 
   async close(): Promise<void> {
     this.closed = true;
+    clearInterval(this.sweeper);
     for (const t of this.refillTimers.values()) clearTimeout(t);
     for (const list of this.spares.values()) for (const s of list) this.discard(s);
     this.spares.clear();

@@ -109,6 +109,36 @@ export function recoverExpired(db: DB, maxAttempts: number): number {
   return rows.length;
 }
 
+export function renewLeases(db: DB, worker: string, leaseMs: number): void {
+  db.prepare("UPDATE jobs SET lease_until = ? WHERE worker = ? AND state = 'running'").run(Date.now() + leaseMs, worker);
+}
+
+// Jobs held by a worker process that no longer exists (crashed, OOM-killed,
+// rebooted) go back in the queue at once instead of waiting out the lease.
+// Worker ids embed the pid; one machine runs one worker service.
+export function recoverOrphans(db: DB, self: string, maxAttempts: number): number {
+  const rows = db
+    .prepare("SELECT id, worker FROM jobs WHERE state = 'running' AND worker IS NOT NULL AND worker != ?")
+    .all(self) as { id: string; worker: string }[];
+  let n = 0;
+  for (const r of rows) {
+    const pid = Number(/^worker-(\d+)-/.exec(r.worker)?.[1]);
+    if (pid && pidAlive(pid)) continue;
+    requeue(db, r.id, `worker ${r.worker} is gone`, maxAttempts);
+    n++;
+  }
+  return n;
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM"; // exists, owned by someone else
+  }
+}
+
 export function getJob(db: DB, id: string): JobRow | null {
   return (db.prepare("SELECT * FROM jobs WHERE id = ?").get(id) as JobRow | undefined) ?? null;
 }

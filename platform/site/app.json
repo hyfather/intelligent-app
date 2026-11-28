@@ -6,10 +6,29 @@
   "ops_model": "claude-opus-5-5",
   "ops_effort": "medium",
   "routes": [
-    { "match": "GET /api/entries", "priority": 2, "shared": true, "max_turns": 4 },
-    { "match": "GET /api/summary", "priority": 4, "shared": true, "effort": "medium" },
-    { "match": "POST /api/entries", "priority": 3, "sync_wait_ms": 30000 },
-    { "match": "* /api/*", "priority": 5 }
+    {
+      "match": "GET /api/entries",
+      "priority": 2,
+      "shared": true,
+      "max_turns": 6
+    },
+    {
+      "match": "GET /api/summary",
+      "priority": 4,
+      "shared": true,
+      "effort": "medium",
+      "stale_ok": true,
+      "spares": 1
+    },
+    {
+      "match": "POST /api/entries",
+      "priority": 3,
+      "sync_wait_ms": 30000
+    },
+    {
+      "match": "* /api/*",
+      "priority": 5
+    }
   ],
   "egress": []
 }

@@ -8,7 +8,7 @@ import type { Engine, Profile } from "./engine/types.ts";
 import { log } from "./log.ts";
 import { metrics } from "./metrics.ts";
 import { httpSystemPrompt, httpUserMessage, OPS_SCHEMA, opsSystemPrompt, opsUserMessage, RESPONSE_SCHEMA } from "./prompt.ts";
-import { claim, complete, enqueue, errorResponse, fail, prune, recoverExpired, requeue } from "./queue.ts";
+import { claim, complete, enqueue, errorResponse, fail, prune, recoverExpired, recoverOrphans, renewLeases, requeue } from "./queue.ts";
 import { KvTxn } from "./state.ts";
 import { toolsFor } from "./tools.ts";
 import type { HttpResponse, JobRow, NormalizedRequest, RunStats } from "./types.ts";
@@ -18,6 +18,7 @@ import type { HttpResponse, JobRow, NormalizedRequest, RunStats } from "./types.
 // fills the response cache, and runs a periodic operations check whose job is
 // goal 1: keep the site up.
 
+const MAX_RESPONSE_BYTES = 1024 * 1024;
 const ALLOWED_HEADER = /^(x-[a-z0-9-]+|location|set-cookie|content-language|link|vary)$/i;
 
 export function sanitizeResponse(out: unknown): HttpResponse {
@@ -25,6 +26,7 @@ export function sanitizeResponse(out: unknown): HttpResponse {
   if (!r || !Number.isInteger(r.status) || r.status! < 100 || r.status! > 599 || typeof r.body !== "string") {
     throw new EngineError("agent returned an invalid response", false);
   }
+  if (Buffer.byteLength(r.body!) > MAX_RESPONSE_BYTES) throw new EngineError("agent response body over 1 MB", false);
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(r.headers ?? {})) {
     if (ALLOWED_HEADER.test(k) && typeof v === "string" && !/[\r\n]/.test(v)) headers[k.toLowerCase()] = v;
@@ -40,7 +42,7 @@ export function sanitizeResponse(out: unknown): HttpResponse {
 }
 
 export class Worker {
-  readonly id = `worker-${randomBytes(3).toString("hex")}`;
+  readonly id = `worker-${process.pid}-${randomBytes(3).toString("hex")}`;
   private db: DB;
   private cfg: Config;
   private engine: Engine;
@@ -52,7 +54,7 @@ export class Worker {
   private wake: (() => void) | null = null;
   private timers: NodeJS.Timeout[] = [];
   private loopDone: Promise<void> | null = null;
-  private stats = { started: Date.now(), completed: 0, failed: 0, requeued: 0 };
+  private stats = { started: Date.now(), completed: 0, failed: 0, requeued: 0, auth_failed_at: 0 };
 
   constructor(db: DB, cfg: Config, engine: Engine) {
     this.db = db;
@@ -75,7 +77,9 @@ export class Worker {
   profileFor(kind: "http" | "ops", route: RouteConfig | null): Profile {
     const model = kind === "ops" ? this.app.ops_model : (route?.model ?? this.app.model);
     const effort = kind === "ops" ? this.app.ops_effort : (route?.effort ?? this.app.effort);
-    const maxTurns = kind === "ops" ? 12 : (route?.max_turns ?? this.app.max_turns);
+    // Process-level turn cap is app-wide; a route's lower max_turns is enforced
+    // per run, so routes that differ only in turn limits share warm processes.
+    const maxTurns = kind === "ops" ? 12 : this.app.max_turns;
     const systemPrompt = kind === "ops" ? opsSystemPrompt(this.app) : httpSystemPrompt(this.app, this.instructions);
     const hash = createHash("sha256").update(systemPrompt).digest("hex").slice(0, 8);
     const key = `${kind}:${model}:${effort}:${maxTurns}:${hash}`;
@@ -101,11 +105,11 @@ export class Worker {
   }
 
   start(): void {
-    const n = recoverExpired(this.db, this.cfg.maxAttempts);
+    const n = recoverOrphans(this.db, this.id, this.cfg.maxAttempts) + recoverExpired(this.db, this.cfg.maxAttempts);
     if (n) log.warn("worker.recovered_jobs", { n });
     this.beat();
     this.timers.push(setInterval(() => this.beat(), 5_000));
-    this.timers.push(setInterval(() => recoverExpired(this.db, this.cfg.maxAttempts), 30_000));
+    this.timers.push(setInterval(() => recoverExpired(this.db, this.cfg.maxAttempts), 10_000));
     this.timers.push(setInterval(() => prune(this.db, 24 * 3600_000), 10 * 60_000));
     if (this.cfg.opsIntervalS > 0) {
       this.timers.push(setInterval(() => this.scheduleOps(), this.cfg.opsIntervalS * 1000));
@@ -114,6 +118,7 @@ export class Worker {
   }
 
   private beat(): void {
+    renewLeases(this.db, this.id, this.cfg.leaseMs);
     heartbeat(this.db, "worker", {
       id: this.id,
       pid: process.pid,
@@ -200,7 +205,8 @@ export class Worker {
       const deadline = new Promise<never>((_, reject) =>
         abort.signal.addEventListener("abort", () => reject(new EngineError("timed out", false)), { once: true }),
       );
-      const res = await Promise.race([this.engine.run(profile, message, ctx, abort.signal), deadline]);
+      const maxTurns = Math.min(profile.maxTurns, route?.max_turns ?? profile.maxTurns);
+      const res = await Promise.race([this.engine.run(profile, message, ctx, abort.signal, { maxTurns }), deadline]);
       if (abort.signal.aborted) throw new EngineError("timed out", false);
       stats = res.stats;
 
@@ -225,7 +231,8 @@ export class Worker {
       }
       if (req && (req.method === "GET" || req.method === "HEAD") && response.cache === "public") {
         const floor = route?.shared ? knobs.cache_floor_s : 0;
-        cachePut(this.db, cacheKey(req.method, req.path, req.query), response, Math.max(response.cache_ttl_s ?? 0, floor));
+        const ttl = Math.max(response.cache_ttl_s ?? 0, floor);
+        cachePut(this.db, cacheKey(req.method, req.path, req.query), response, ttl, route?.stale_ok ? {} : kv.deps);
       }
       complete(this.db, job.id, response, stats);
       this.stats.completed++;
@@ -255,6 +262,15 @@ export class Worker {
         return;
       }
       this.stats.failed++;
+      if (err.auth) {
+        if (Date.now() - this.stats.auth_failed_at > 60_000) {
+          log.error("model.auth_failed", {
+            error: err.message,
+            fix: "Claude Code has no working credentials. Set ANTHROPIC_API_KEY in /etc/intelligent-app/env (or CLAUDE_CODE_USE_BEDROCK=1 + AWS_REGION with an instance role), then: sudo systemctl restart ia-worker",
+          });
+        }
+        this.stats.auth_failed_at = Date.now();
+      }
       const response = timedOut
         ? errorResponse(504, "This took too long. Please try again.")
         : errorResponse(502, "Something went wrong handling this request.");

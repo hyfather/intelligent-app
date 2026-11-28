@@ -107,7 +107,7 @@ net.ipv4.ip_local_port_range = 10240 65535
 net.ipv4.tcp_tw_reuse = 1
 fs.file-max = 262144
 EOF
-sysctl -q --system >/dev/null || true
+sysctl -q --system >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------- systemd
 say "Installing systemd units"
@@ -127,10 +127,14 @@ systemctl daemon-reload
 # ---------------------------------------------------------------- nginx
 say "Configuring nginx"
 install -d -m 755 /var/cache/nginx/ia
-NGINX_USER=$(ps -o user= -C nginx 2>/dev/null | grep -v root | head -1 || true)
+# The cache must be writable by nginx's worker user, or cached responses come
+# back empty. Take the user from nginx.conf (www-data on Ubuntu, nginx on AL2023).
+NGINX_USER=$(sed -n 's/^[[:space:]]*user[[:space:]]\+\([^ ;]\+\).*/\1/p' /etc/nginx/nginx.conf | head -1)
 [[ -z $NGINX_USER ]] && NGINX_USER=$( [[ $PKG == apt ]] && echo www-data || echo nginx )
-chown "$NGINX_USER" /var/cache/nginx/ia
+chown -R "$NGINX_USER" /var/cache/nginx/ia
 sed -e "s#__SITE_DIR__#$APP_DIR/site#g" "$SRC_DIR/deploy/nginx/intelligent-app.conf" > /etc/nginx/conf.d/intelligent-app.conf
+# Hosts with IPv6 disabled can't open [::]:80; nginx would refuse to start.
+[[ -f /proc/net/if_inet6 ]] || sed -i '/listen \[::\]:80/d' /etc/nginx/conf.d/intelligent-app.conf
 # The distro's default server also claims port 80.
 rm -f /etc/nginx/sites-enabled/default
 if grep -q 'listen.*80 default_server' /etc/nginx/nginx.conf 2>/dev/null; then
@@ -150,7 +154,7 @@ systemctl restart ia-gateway
 systemctl reload nginx 2>/dev/null || systemctl restart nginx
 
 for _ in $(seq 1 30); do
-  if curl -fsS -o /dev/null http://127.0.0.1/healthz; then HEALTHY=1; break; fi
+  if curl -fs -o /dev/null http://127.0.0.1/healthz; then HEALTHY=1; break; fi
   sleep 1
 done
 

@@ -1,4 +1,4 @@
-import { type DB, tx } from "./db.ts";
+import { type DB, epochs, tx } from "./db.ts";
 
 // The app's state: namespaced JSON documents with a version per key.
 //
@@ -24,12 +24,22 @@ function check(ns: string, key?: string): void {
 export class KvTxn {
   private writes = new Map<string, { ns: string; key: string; value: string | null }>();
   private reads = new Map<string, { ns: string; key: string; version: number }>();
+  private seen = new Map<string, number>(); // namespace -> epoch when this txn first read it
   private db: DB;
   readonly readOnly: boolean;
 
   constructor(db: DB, readOnly = false) {
     this.db = db;
     this.readOnly = readOnly;
+  }
+
+  private touch(ns: string): void {
+    if (!this.seen.has(ns)) this.seen.set(ns, epochs(this.db, [ns])[ns]);
+  }
+
+  // What a cached copy of this run's response depends on.
+  get deps(): Record<string, number> {
+    return Object.fromEntries(this.seen);
   }
 
   get dirty(): boolean {
@@ -42,6 +52,7 @@ export class KvTxn {
 
   get(ns: string, key: string): unknown {
     check(ns, key);
+    this.touch(ns);
     const w = this.writes.get(id(ns, key));
     if (w) return w.value === null ? null : JSON.parse(w.value);
     const row = this.db.prepare("SELECT value, version FROM kv WHERE ns = ? AND key = ?").get(ns, key) as
@@ -69,6 +80,7 @@ export class KvTxn {
   // Keys in ascending order. Pass reverse for newest-first when keys are time-sortable.
   list(ns: string, opts: { prefix?: string; after?: string; limit?: number; reverse?: boolean } = {}) {
     check(ns);
+    this.touch(ns);
     const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
     const prefix = opts.prefix ?? "";
     const cmp = opts.reverse ? "<" : ">";
@@ -104,6 +116,11 @@ export class KvTxn {
         if ((row?.version ?? 0) !== r.version) return `${r.ns}/${r.key}`;
       }
       const now = Date.now();
+      for (const ns of new Set([...this.writes.values()].map((w) => w.ns))) {
+        this.db
+          .prepare("INSERT INTO ns_epoch (ns, epoch) VALUES (?, 1) ON CONFLICT(ns) DO UPDATE SET epoch = epoch + 1")
+          .run(ns);
+      }
       for (const w of this.writes.values()) {
         if (w.value === null) this.db.prepare("DELETE FROM kv WHERE ns = ? AND key = ?").run(w.ns, w.key);
         else

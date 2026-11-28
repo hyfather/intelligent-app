@@ -8,7 +8,7 @@ export interface Metrics {
   latency_ms: { queue_p50: number; queue_p95: number; run_p50: number; run_p95: number; total_p95: number };
   model: { cost_usd: number; cost_usd_per_hour: number; warm_ratio: number; avg_turns: number; cache_read_ratio: number };
   by_route: { route: string; n: number; failed: number; run_p95: number }[];
-  worker: { alive: boolean; heartbeat_age_ms: number | null; data: unknown };
+  worker: { alive: boolean; heartbeat_age_ms: number | null; model_auth_ok: boolean; data: unknown };
 }
 
 const pct = (xs: number[], p: number) => {
@@ -81,7 +81,13 @@ export function metrics(db: DB, windowS = 300): Metrics {
       .map(([route, e]) => ({ route, n: e.n, failed: e.failed, run_p95: pct(e.run, 95) }))
       .sort((a, b) => b.n - a.n)
       .slice(0, 20),
-    worker: { alive: hbAge !== null && hbAge < 15_000, heartbeat_age_ms: hbAge, data: hb ? JSON.parse(hb.data) : null },
+    worker: {
+      alive: hbAge !== null && hbAge < 15_000,
+      heartbeat_age_ms: hbAge,
+      // false while the last credential failure is under 5 minutes old
+      model_auth_ok: !(hb && Date.now() - (JSON.parse(hb.data).auth_failed_at ?? 0) < 300_000),
+      data: hb ? JSON.parse(hb.data) : null,
+    },
   };
 }
 

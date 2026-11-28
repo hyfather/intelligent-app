@@ -125,7 +125,13 @@ possible, and as cheaply and quickly as possible when it must run.
 **Run it less**
 - *Edge cache:* responses the agent marks `cache: "public"` go out with `Cache-Control`;
   nginx serves them, refreshes them in the background, and serves stale copies on errors.
-- *Gateway cache:* the worker stores public responses even when the original caller left.
+- *Gateway cache, coherent with state:* the worker stores public responses even when the original
+  caller left. Each entry remembers the version of every state namespace its run read, and stops
+  being served the moment one of them is written. Routes marked `stale_ok` (expensive answers
+  where a minute-old one is fine, like the summary) are cached by TTL only.
+- *Read-your-writes at the edge:* a successful write sets a 20-second `ia_fresh` cookie that makes
+  nginx skip its cache for that visitor; the fresh copy it fetches also refreshes the cache for
+  everyone else.
 - *Coalescing:* identical in-flight GETs on shared routes share one job (nginx `proxy_cache_lock`
   plus the gateway's coalesce key). Tested: 30 concurrent cold requests → 1 agent run.
 - *Idempotency keys:* a retried POST returns the original job instead of running again.
@@ -151,7 +157,12 @@ possible, and as cheaply and quickly as possible when it must run.
   come back for its result.
 - Bounded queue (503 + `Retry-After`, and nginx then serves stale), per-client in-flight cap (429).
 - Per job: wall-clock timeout (504), max turns, max USD (`IA_MAX_BUDGET_USD_PER_JOB`).
-- Crash safety: jobs have leases; a dead worker's jobs are re-queued; graceful drain on restart.
+- Crash safety: jobs hold 30-second leases that the worker renews while alive. On start, a worker
+  re-queues at once the jobs of a worker process that no longer exists (OOM kill, reboot,
+  `kill -9`); a restart drains gracefully. Tested both ways with a request in flight.
+- Credentials: a missing or rejected API key is logged as `model.auth_failed` with the fix, and
+  `/healthz` reports `model_auth_ok: false` (it stays 200 so a load balancer keeps serving cached pages).
+- `site/app.json` is validated at start-up with every problem listed, instead of a crash loop.
 - State: each run's writes are buffered and committed atomically only if it answers < 500, with
   optimistic concurrency: if another request changed what this run read, the run is repeated.
 - The ops agent raises or lowers concurrency, sheds load and sets a cache floor when the queue
@@ -183,8 +194,22 @@ instances behind one gateway tier.
 cd platform && npm ci
 IA_ENGINE=mock npm run dev      # gateway + worker + static files on http://127.0.0.1:8080, no API key
 npm run dev                     # same with real Claude Code (ANTHROPIC_API_KEY)
-npm test                        # 19 tests: state, queue, gateway, worker, handlers, tools
+npm test                        # 28 tests: state, queue, cache coherence, gateway, worker, handlers, tools, recovery
 npm run typecheck
 ```
 
 Node ≥ 22.18 runs the TypeScript directly (type stripping); there is no build step.
+
+## What has been verified
+
+- **Real Claude Code, through nginx:** posting, moderation (spam, links, personal data, a prompt
+  injection), validation, listing, read-your-writes, the AI summary, the 404 route, the ops agent,
+  and a compiled handler proposed by the agent itself going proposed → shadow (2/2 matches) →
+  active. Accepted writes take about 8-10 s, rejections about 2.5 s, cached reads under 1 ms.
+- **Load (mock engine, 500 ms per run, 16 slots):** 3,000 mixed requests at 200 concurrent, 0 errors,
+  648 agent runs (the rest served from cache or coalesced), 302 posts → exactly 302 entries and a
+  counter of 302. Gateway and worker stayed around 110-120 MB each.
+- **`setup.sh` on Ubuntu** (with a systemctl shim, since the test container has no systemd):
+  install, idempotent re-run, services as `ia`, read-only code, the `ia` CLI, the site in Chromium
+  at phone width, graceful restart and `kill -9` with a request in flight.
+- Not yet run on a real EC2 instance or on Amazon Linux 2023.

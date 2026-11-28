@@ -15,6 +15,10 @@ export interface Profile {
   schema: Record<string, unknown>;
 }
 
+export interface RunLimits {
+  maxTurns?: number; // stop the run after this many model turns (<= profile.maxTurns)
+}
+
 export interface EngineResult {
   output: unknown; // matches profile.schema
   stats: RunStats;
@@ -24,7 +28,7 @@ export interface EngineResult {
 // contract fits any agent runtime that can call tools and return JSON.
 export interface Engine {
   readonly name: string;
-  run(profile: Profile, userMessage: string, ctx: ToolContext, signal: AbortSignal): Promise<EngineResult>;
+  run(profile: Profile, userMessage: string, ctx: ToolContext, signal: AbortSignal, limits?: RunLimits): Promise<EngineResult>;
   // Keep this many pre-started processes ready for a profile (0 = none).
   setSpares(profile: Profile, n: number): void;
   close(): Promise<void>;

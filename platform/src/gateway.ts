@@ -4,7 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { cacheGet, cacheKey, cachePut } from "./cache.ts";
 import { type AppConfig, type Config, config, loadApp, matchRoute } from "./config.ts";
-import { type DB, getKnobs, knobDefaults, openDb } from "./db.ts";
+import { type DB, getKnobs, globalEpoch, knobDefaults, openDb } from "./db.ts";
 import { HandlerTable } from "./handlers.ts";
 import { log } from "./log.ts";
 import { metrics } from "./metrics.ts";
@@ -25,6 +25,11 @@ import type { HttpResponse, JobRow, NormalizedRequest } from "./types.ts";
 // For (3) and (4) the connection is held open up to sync_wait_ms; if the agent
 // isn't done by then the client gets 202 + a job URL to long-poll, so no
 // request ever hits a proxy timeout and a reload never loses work.
+
+// Set on successful writes. nginx bypasses its (TTL-only) cache for requests
+// carrying it, so whoever just wrote reads their own write; the fresh response
+// nginx fetches for them also refreshes the cached copy for everyone else.
+const FRESH_COOKIE = "ia_fresh=1; Max-Age=20; Path=/; HttpOnly; SameSite=Lax";
 
 const JOB_PATH = /^\/_ia\/jobs\/([a-f0-9]{32})$/;
 
@@ -97,13 +102,15 @@ export function createGateway({ db, cfg, app: initialApp, serveStatic = false }:
         : r.cache === "private"
           ? "private, no-cache"
           : "no-store";
-    const headers: Record<string, string> = {
+    const headers: Record<string, string | string[]> = {
       ...(r.headers ?? {}),
       "content-type": r.content_type,
       "cache-control": cc,
       "x-content-type-options": "nosniff",
       ...extra,
     };
+    const cookies = [r.headers?.["set-cookie"], extra["set-cookie"]].filter((c): c is string => !!c);
+    if (cookies.length) headers["set-cookie"] = cookies;
     res.writeHead(r.status, headers);
     res.end(head ? undefined : r.body);
   }
@@ -111,7 +118,10 @@ export function createGateway({ db, cfg, app: initialApp, serveStatic = false }:
   function sendJob(res: http.ServerResponse, job: JobRow | null, head: boolean, path: string) {
     if (!job) return send(res, errorResponse(404, "Unknown job"), head);
     if ((job.state === "done" || job.state === "failed") && job.response) {
-      return send(res, JSON.parse(job.response), head, { "x-ia-job": job.id, "x-ia-path": path });
+      const r = JSON.parse(job.response) as HttpResponse;
+      const method = job.kind === "http" ? (JSON.parse(job.request) as NormalizedRequest).method : "GET";
+      const wrote = method !== "GET" && method !== "HEAD" && job.state === "done" && r.status < 400;
+      return send(res, r, head, { "x-ia-job": job.id, "x-ia-path": path, ...(wrote ? { "set-cookie": FRESH_COOKIE } : {}) });
     }
     const poll = `/_ia/jobs/${job.id}`;
     send(
@@ -236,8 +246,9 @@ export function createGateway({ db, cfg, app: initialApp, serveStatic = false }:
           const kv = new KvTxn(db);
           const out = handlers.run(hm.active, nreq, kv);
           if (out.status < 500 && kv.commit()) continue; // write conflict: run again on fresh state
-          if (ck && out.cache === "public") cachePut(db, ck, out, out.cache_ttl_s ?? 0);
-          return send(res, out, head, { "x-ia-path": "handler", "x-ia-handler": hm.active.id });
+          if (ck && out.cache === "public") cachePut(db, ck, out, out.cache_ttl_s ?? 0, route?.stale_ok ? {} : kv.deps);
+          const fresh: Record<string, string> = !ck && out.status < 400 ? { "set-cookie": FRESH_COOKIE } : {};
+          return send(res, out, head, { "x-ia-path": "handler", "x-ia-handler": hm.active.id, ...fresh });
         } catch (e) {
           log.warn("handler.failed", { id: hm.active.id, error: (e as Error).message });
           break; // fall back to the agent
@@ -249,7 +260,9 @@ export function createGateway({ db, cfg, app: initialApp, serveStatic = false }:
     if (knobs.shed_load) {
       return send(res, errorResponse(503, "We're very busy. Please try again shortly."), head, { "retry-after": "10" });
     }
-    const coalesceKey = ck ? `${ck}:${route?.shared ? "*" : client}` : null;
+    // Only join a job that started after the latest write, or a reader could get
+    // an answer computed before a write it already saw acknowledged.
+    const coalesceKey = ck ? `${ck}:${route?.shared ? "*" : client}:${globalEpoch(db)}` : null;
     const idem = req.headers["idempotency-key"];
     const idemKey = typeof idem === "string" && idem.length <= 200 ? createHash("sha256").update(`${client}|${idem}`).digest("hex") : null;
 

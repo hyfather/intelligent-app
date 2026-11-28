@@ -57,7 +57,9 @@ export const config = {
   // -1 = half the concurrency. 0 disables (every request pays process start-up).
   spares: num("IA_SPARES", -1),
   jobTimeoutMs: num("IA_JOB_TIMEOUT_MS", 120_000),
-  leaseMs: num("IA_LEASE_MS", 180_000), // a running job whose worker vanished is re-queued after this
+  // A running job's lease; the worker renews it every heartbeat (5 s), so it only
+  // lapses when the worker is gone. Jobs of a dead worker are re-queued after this.
+  leaseMs: num("IA_LEASE_MS", 30_000),
   maxAttempts: num("IA_MAX_ATTEMPTS", 2),
   pollMs: num("IA_POLL_MS", 25),
   opsIntervalS: num("IA_OPS_INTERVAL_S", 300), // 0 disables the operations agent
@@ -82,6 +84,7 @@ export interface RouteConfig {
   priority?: number; // lower runs first
   sync_wait_ms?: number;
   shared?: boolean; // response does not depend on who asks: coalesce identical requests across clients
+  stale_ok?: boolean; // cache by TTL only, even if the state it read has changed since
   spares?: number; // warm processes for this route's own model/effort (the default profile always has some)
 }
 
@@ -97,9 +100,50 @@ export interface AppConfig {
 }
 
 export function loadApp(siteDir = config.siteDir): { app: AppConfig; instructions: string } {
-  const app = JSON.parse(readFileSync(path.join(siteDir, "app.json"), "utf8")) as AppConfig;
+  const file = path.join(siteDir, "app.json");
+  let app: AppConfig;
+  try {
+    app = JSON.parse(readFileSync(file, "utf8")) as AppConfig;
+  } catch (e) {
+    throw new Error(`${file}: ${(e as Error).message}`);
+  }
+  const problems = validateApp(app);
+  if (problems.length) throw new Error(`${file} is invalid:\n  - ${problems.join("\n  - ")}`);
   const instructions = readFileSync(path.join(siteDir, "APP.md"), "utf8");
+  if (!instructions.trim()) throw new Error(`${path.join(siteDir, "APP.md")} is empty`);
   return { app, instructions };
+}
+
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+
+export function validateApp(app: AppConfig): string[] {
+  const p: string[] = [];
+  const isStr = (v: unknown) => typeof v === "string" && v.length > 0;
+  if (!app || typeof app !== "object") return ["must be a JSON object"];
+  if (!isStr(app.name)) p.push("name: required string");
+  if (!isStr(app.model)) p.push("model: required string");
+  if (!isStr(app.ops_model)) p.push("ops_model: required string");
+  if (!EFFORTS.includes(app.effort)) p.push(`effort: one of ${EFFORTS.join(", ")}`);
+  if (!EFFORTS.includes(app.ops_effort)) p.push(`ops_effort: one of ${EFFORTS.join(", ")}`);
+  if (!Number.isInteger(app.max_turns) || app.max_turns < 1 || app.max_turns > 50) p.push("max_turns: integer 1..50");
+  if (!Array.isArray(app.routes)) p.push("routes: required array");
+  else
+    app.routes.forEach((r, i) => {
+      if (!/^(\*|GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \/\S*$/.test(r?.match ?? "")) p.push(`routes[${i}].match: "METHOD /path" or "METHOD /prefix*"`);
+      if (r.effort !== undefined && !EFFORTS.includes(r.effort)) p.push(`routes[${i}].effort: one of ${EFFORTS.join(", ")}`);
+      if (r.max_turns !== undefined && (!Number.isInteger(r.max_turns) || r.max_turns < 1 || r.max_turns > app.max_turns))
+        p.push(`routes[${i}].max_turns: integer 1..max_turns (${app.max_turns})`);
+      if (r.priority !== undefined && !Number.isInteger(r.priority)) p.push(`routes[${i}].priority: integer`);
+      if (r.sync_wait_ms !== undefined && !(Number.isInteger(r.sync_wait_ms) && r.sync_wait_ms >= 0 && r.sync_wait_ms <= 60_000))
+        p.push(`routes[${i}].sync_wait_ms: integer 0..60000`);
+      if (r.spares !== undefined && !(Number.isInteger(r.spares) && r.spares >= 0 && r.spares <= 16)) p.push(`routes[${i}].spares: integer 0..16`);
+    });
+  if (!Array.isArray(app.egress)) p.push("egress: required array (may be empty)");
+  else
+    app.egress.forEach((e, i) => {
+      if (!/^[a-z0-9.-]+$/.test(e?.host ?? "")) p.push(`egress[${i}].host: a hostname like api.example.com`);
+    });
+  return p;
 }
 
 export function matchRoute(app: AppConfig, method: string, pathname: string): RouteConfig | null {

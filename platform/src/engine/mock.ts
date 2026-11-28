@@ -1,6 +1,6 @@
 import { runTool, type ToolContext } from "../tools.ts";
 import type { NormalizedRequest } from "../types.ts";
-import type { Engine, EngineResult, Profile } from "./types.ts";
+import type { Engine, EngineResult, Profile, RunLimits } from "./types.ts";
 
 // A stand-in for the model, for tests and for trying the stack without an API
 // key (IA_ENGINE=mock). It calls the same tools through the same wrapper, so
@@ -13,6 +13,7 @@ export type MockScript = (p: { profile: Profile; message: string; call: MockCall
 export class MockEngine implements Engine {
   readonly name = "mock";
   calls = 0;
+  lastLimits: RunLimits | undefined;
   private script: MockScript;
   private delayMs: number;
 
@@ -21,8 +22,9 @@ export class MockEngine implements Engine {
     this.delayMs = delayMs;
   }
 
-  async run(profile: Profile, message: string, ctx: ToolContext, signal: AbortSignal): Promise<EngineResult> {
+  async run(profile: Profile, message: string, ctx: ToolContext, signal: AbortSignal, limits?: RunLimits): Promise<EngineResult> {
     this.calls++;
+    this.lastLimits = limits;
     const call: MockCall = async (name, args) => {
       const def = profile.tools.find((t) => t.name === name);
       if (!def) throw new Error(`tool not available: ${name}`);
