@@ -1,0 +1,35 @@
+name: platform
+
+on:
+  push:
+    paths: ["platform/**", ".github/workflows/platform.yml"]
+  pull_request:
+    paths: ["platform/**", ".github/workflows/platform.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: platform/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: nginx config
+        run: |
+          sudo apt-get install -y -qq nginx >/dev/null
+          sed "s#__SITE_DIR__#$PWD/site#g" deploy/nginx/intelligent-app.conf | sudo tee /etc/nginx/conf.d/intelligent-app.conf >/dev/null
+          sudo rm -f /etc/nginx/sites-enabled/default
+          sudo mkdir -p /var/cache/nginx/ia
+          sudo nginx -t
+      - run: bash -n deploy/setup.sh
