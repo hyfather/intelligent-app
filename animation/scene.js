@@ -27,17 +27,17 @@
 
   // ---------- layout ----------
   const N = {
-    users:   { x: 300,  y: 140, w: 240, h: 70,  lines: ['Users & Agents'], d: 0.10 },
-    fe:      { x: 300,  y: 318, w: 240, h: 84,  lines: ['Frontend or', 'Mobile App'], d: 0.25 },
-    queue:   { x: 300,  y: 528, w: 190, h: 160, lines: ['Queue'], d: 0.40, custom: true },
-    core:    { x: 880,  y: 500, w: 480, h: 580, d: 0.50, custom: true },
-    db:      { x: 880,  y: 952, w: 160, h: 110, lines: ['DB'], d: 0.80, custom: true },
-    github:  { x: 1440, y: 118, w: 270, h: 84,  lines: ['GitHub · CI', 'Sandbox API'], d: 0.90 },
-    deploy:  { x: 1450, y: 328, w: 250, h: 84,  lines: ['Deployment API', '(Production)'], d: 1.00 },
-    obs:     { x: 1560, y: 520, w: 320, h: 136, lines: ['Observability & Analytics API'], d: 1.10, custom: true },
-    support: { x: 1560, y: 712, w: 270, h: 76,  lines: ['Support Portal API'], d: 1.20 },
-    third:   { x: 1450, y: 890, w: 260, h: 76,  lines: ['3rd Party APIs'], d: 1.30 },
-    team:    { x: 1745, y: 300, w: 250, h: 84,  lines: ['Product & Eng teams', 'new features & logic'], d: 1.40 },
+    users:   { x: 300,  y: 140, w: 240, h: 70,  lines: ['Users & Agents'], d: -2 },
+    fe:      { x: 300,  y: 318, w: 240, h: 84,  lines: ['Frontend or', 'Mobile App'], d: -2 },
+    queue:   { x: 300,  y: 528, w: 190, h: 160, lines: ['Queue'], d: -2, custom: true },
+    core:    { x: 880,  y: 500, w: 480, h: 580, d: -2, custom: true },
+    db:      { x: 880,  y: 952, w: 160, h: 110, lines: ['DB'], d: -2, custom: true },
+    github:  { x: 1440, y: 118, w: 270, h: 84,  lines: ['GitHub · CI', 'Sandbox API'], d: -2 },
+    deploy:  { x: 1450, y: 328, w: 250, h: 84,  lines: ['Deployment API', '(Production)'], d: -2 },
+    obs:     { x: 1560, y: 520, w: 320, h: 136, lines: ['Observability & Analytics API'], d: -2, custom: true },
+    support: { x: 1560, y: 712, w: 270, h: 76,  lines: ['Support Portal API'], d: -2 },
+    third:   { x: 1450, y: 890, w: 260, h: 76,  lines: ['3rd Party APIs'], d: -2 },
+    team:    { x: 1745, y: 300, w: 250, h: 84,  lines: ['Product & Eng teams', 'new features & logic'], d: -2 },
   };
 
   const E = [
@@ -73,7 +73,7 @@
   };
 
   // ---------- timeline ----------
-  const P = []; // packets
+  const P = []; // packets (label === null → small unlabeled dot)
   const pk = (from, to, t0, t1, label, color) => { const r = edgeFor(from, to); P.push({ from, to, t0, t1, label, color, ...r }); };
   const route = (nodes, t0, hop, label, color) => {
     for (let i = 0; i < nodes.length - 1; i++) pk(nodes[i], nodes[i + 1], t0 + i * hop, t0 + (i + 1) * hop, label, color);
@@ -81,125 +81,148 @@
   const IN = ['users', 'fe', 'queue', 'core'], OUT = ['core', 'queue', 'fe', 'users'];
 
   const SC = [
-    { t0: 0, t1: 2.5, chip: 'OVERVIEW', title: 'How an intelligent app handles every request' },
     {
-      t0: 2.5, t1: 8.5, chip: 'SCENARIO 1 / 5', title: 'A customer checks an order', tab: 'Read',
-      actor: { text: 'alice · customer', color: C.blue }, loop: [4.05, 6.6],
+      t0: 0, t1: 11.0, n: 1, title: 'A customer checks an order',
+      actor: { text: 'alice · customer', color: C.blue }, loop: [4.9, 8.8],
+      narr: [
+        { t: 0.0, x: 'Users and AI agents send requests to the app' },
+        { t: 2.5, x: 'Alice opens her order page and the request joins the queue' },
+        { t: 4.9, x: 'The agentic loop picks it up and checks who she is' },
+        { t: 6.4, x: 'It reads the order from the database' },
+        { t: 7.9, x: 'She owns this order, so access is granted' },
+        { t: 8.7, x: 'The model writes the response body: 200 OK' },
+      ],
       traces: [
-        { t: 4.10, s: 'info', m: 'Request received', d: 'GET /orders/1042' },
-        { t: 4.50, s: 'ok',   m: 'Identity verified', d: 'session valid · user=alice' },
-        { t: 4.90, s: 'info', m: 'Load state from DB', d: 'SELECT * FROM orders WHERE id=1042' },
-        { t: 5.80, s: 'ok',   m: 'Access granted', d: 'order.owner == alice' },
-        { t: 6.15, s: 'info', m: 'Compose response body', d: 'status · ETA · items' },
+        { t: 5.0, s: 'info', m: 'Request received', d: 'GET /orders/1042' },
+        { t: 5.5, s: 'ok',   m: 'Identity verified', d: 'session valid · user=alice' },
+        { t: 6.4, s: 'info', m: 'Load state from DB', d: 'SELECT * FROM orders WHERE id=1042' },
+        { t: 7.9, s: 'ok',   m: 'Access granted', d: 'order.owner == alice' },
+        { t: 8.4, s: 'info', m: 'Compose response body', d: 'status · ETA · items' },
       ],
       insp: {
-        tReq: 2.7, req: { method: 'GET', path: '/orders/1042', who: 'alice (customer)', auth: 'session cookie' },
-        tRes: 6.6, res: { code: '200', label: 'OK', color: C.green, body: ['{ "order": 1042,', '  "status": "shipped",', '  "eta": "Dec 2" }'] },
+        tReq: 2.5, req: { method: 'GET', path: '/orders/1042', who: 'alice (customer)', auth: 'session cookie' },
+        tRes: 8.8, res: { code: '200', label: 'OK', color: C.green, body: ['{ "order": 1042,', '  "status": "shipped",', '  "eta": "Dec 2" }'] },
       },
     },
     {
-      t0: 8.5, t1: 14.5, chip: 'SCENARIO 2 / 5', title: 'An AI agent requests a refund', tab: 'Refund',
-      actor: { text: 'shopper-bot · AI agent', color: C.violet }, loop: [9.9, 13.1],
+      t0: 11.0, t1: 17.4, n: 2, title: 'A request without permission',
+      actor: { text: 'bob · viewer', color: C.ink }, loop: [13.0, 15.8],
+      narr: [
+        { t: 11.1, x: 'Bob, who can only view, tries to delete a user' },
+        { t: 13.0, x: 'The loop confirms who he is' },
+        { t: 13.8, x: 'It looks up his role in the database' },
+        { t: 14.85, x: 'Viewers can’t delete users, so access is denied' },
+        { t: 15.8, x: 'The reply is 403 Forbidden and nothing changes' },
+      ],
       traces: [
-        { t: 9.95,  s: 'info', m: 'Request received', d: 'POST /refunds · order #977 · $640' },
-        { t: 10.30, s: 'ok',   m: 'Agent authenticated', d: 'API key · scope refunds:write' },
-        { t: 11.40, s: 'warn', m: 'Policy: refunds > $500 need review', d: 'edge case → human support' },
-        { t: 11.75, s: 'ok',   m: 'Escalated via email', d: 'support ticket #5521' },
-        { t: 12.20, s: 'ok',   m: 'Payment hold placed', d: 'Stripe API · sandboxed' },
-        { t: 12.70, s: 'ok',   m: 'State saved', d: 'refund #977 → pending_review' },
+        { t: 13.05, s: 'info', m: 'Request received', d: 'DELETE /users/88' },
+        { t: 13.4,  s: 'ok',   m: 'Identity verified', d: 'session valid · user=bob' },
+        { t: 13.8,  s: 'info', m: 'Check permissions', d: 'roles for bob → viewer' },
+        { t: 14.85, s: 'fail', m: 'Access denied', d: 'viewer lacks users:delete' },
+        { t: 15.25, s: 'info', m: 'Audit event logged', d: 'no state changed' },
       ],
       insp: {
-        tReq: 8.7, req: { method: 'POST', path: '/refunds', who: 'shopper-bot (AI agent)', auth: 'API key · refunds:write' },
-        tRes: 13.1, res: { code: '202', label: 'Accepted', color: C.green, body: ['{ "refund": 977,', '  "status": "pending_review",', '  "review_eta": "24h" }'] },
+        tReq: 11.2, req: { method: 'DELETE', path: '/users/88', who: 'bob (viewer)', auth: 'session cookie' },
+        tRes: 15.8, res: { code: '403', label: 'Forbidden', color: C.red, body: ['{ "error": "forbidden",', '  "missing": "users:delete" }'] },
       },
     },
     {
-      t0: 14.5, t1: 19.0, chip: 'SCENARIO 3 / 5', title: 'A request without permission', tab: 'Denied',
-      actor: { text: 'bob · viewer', color: C.ink }, loop: [15.85, 17.9],
+      t0: 17.4, t1: 30.5, n: 3, title: 'An AI agent requests a refund',
+      actor: { text: 'shopper-bot · AI agent', color: C.violet }, loop: [19.1, 22.8],
+      narr: [
+        { t: 17.5, x: 'A shopping agent asks for a $640 refund' },
+        { t: 19.15, x: 'The loop checks the agent’s API key and scope' },
+        { t: 20.1, x: 'Refunds over $500 need a human, so it emails support' },
+        { t: 21.2, x: 'It places a payment hold through Stripe, sandboxed' },
+        { t: 22.0, x: 'It saves the new state and replies 202 Accepted' },
+      ],
       traces: [
-        { t: 15.90, s: 'info', m: 'Request received', d: 'DELETE /users/88' },
-        { t: 16.20, s: 'ok',   m: 'Identity verified', d: 'session valid · user=bob' },
-        { t: 16.45, s: 'info', m: 'Check permissions', d: 'roles for bob → viewer' },
-        { t: 17.20, s: 'fail', m: 'Access denied', d: 'viewer lacks users:delete' },
-        { t: 17.50, s: 'info', m: 'Audit event logged', d: 'no state changed' },
+        { t: 19.15, s: 'info', m: 'Request received', d: 'POST /refunds · order #977 · $640' },
+        { t: 19.55, s: 'ok',   m: 'Agent authenticated', d: 'API key · scope refunds:write' },
+        { t: 20.1,  s: 'warn', m: 'Policy: refunds > $500 need review', d: 'edge case → human support' },
+        { t: 20.5,  s: 'ok',   m: 'Escalated via email', d: 'support ticket #5521' },
+        { t: 21.3,  s: 'ok',   m: 'Payment hold placed', d: 'Stripe API · sandboxed' },
+        { t: 22.1,  s: 'ok',   m: 'State saved', d: 'refund #977 → pending_review' },
       ],
       insp: {
-        tReq: 14.65, req: { method: 'DELETE', path: '/users/88', who: 'bob (viewer)', auth: 'session cookie' },
-        tRes: 17.9, res: { code: '403', label: 'Forbidden', color: C.red, body: ['{ "error": "forbidden",', '  "missing": "users:delete" }'] },
-      },
-    },
-    {
-      t0: 19.0, t1: 24.5, chip: 'SCENARIO 4 / 5', title: 'Keeping the site up', tab: 'Incident',
-      loop: [20.4, 23.5],
-      traces: [
-        { t: 20.45, s: 'fail', m: 'Latency alert', d: 'p95 2.8 s · errors 4.1%' },
-        { t: 20.80, s: 'info', m: 'Read production logs', d: 'traces since deploy v42' },
-        { t: 21.60, s: 'info', m: 'Root cause found', d: 'slow query introduced in v42' },
-        { t: 22.40, s: 'ok',   m: 'Rolled back to v41', d: 'Deployment API' },
-        { t: 23.15, s: 'ok',   m: 'Site healthy again', d: 'p95 180 ms · errors 0.1%' },
-      ],
-      insp: {
-        tReq: 19.9, req: { method: 'ALERT', path: 'p95 latency 2.8 s', who: 'Observability API', auth: 'system trigger · no user' },
-        tRes: 23.5, res: { code: 'OK', label: 'Resolved', color: C.green, body: ['{ "incident": 311,', '  "action": "rollback v42→v41",', '  "user_impact": "40 s" }'] },
-      },
-    },
-    {
-      t0: 24.5, t1: 28.0, chip: 'SCENARIO 5 / 5', title: 'Engineers ship new core logic', tab: 'Ship',
-      loop: [25.75, 27.6],
-      traces: [
-        { t: 25.80, s: 'info', m: 'New logic received', d: 'loyalty: 10% off after 5 orders' },
-        { t: 26.00, s: 'info', m: 'Run in sandbox', d: 'GitHub · CI · Sandbox API' },
-        { t: 26.80, s: 'ok',   m: 'Sandbox tests passed', d: '48 / 48' },
-        { t: 27.30, s: 'ok',   m: 'Live in production', d: 'next request uses v43' },
-      ],
-      insp: {
-        tReq: 24.6, req: { method: 'PUSH', path: 'main @ 7f3c2e1', who: 'Product & Eng team', auth: 'git · CI required' },
-        tRes: 27.35, res: { code: 'v43', label: 'Deployed', color: C.green, body: ['{ "version": "v43",', '  "tests": "48/48",', '  "feature": "loyalty_discount" }'] },
+        tReq: 17.6, req: { method: 'POST', path: '/refunds', who: 'shopper-bot (AI agent)', auth: 'API key · refunds:write' },
+        tRes: 22.8, res: { code: '202', label: 'Accepted', color: C.green, body: ['{ "refund": 977,', '  "status": "pending_review",', '  "review_eta": "24h" }'] },
       },
     },
   ];
 
-  // Scenario 1
-  route(IN, 2.7, 0.45, 'GET /orders/1042', C.blue);
-  pk('core', 'db', 4.9, 5.3, 'read order #1042', C.blue);
-  pk('db', 'core', 5.35, 5.75, 'order row', C.blue);
-  route(OUT, 6.6, 0.4, '200 OK', C.green);
+  // Scenario 1: slow, followed by the camera
+  route(IN, 2.5, 0.8, 'GET /orders/1042', C.blue);
+  pk('core', 'db', 6.5, 7.1, 'read order #1042', C.blue);
+  pk('db', 'core', 7.2, 7.8, 'order row', C.blue);
+  route(OUT, 8.8, 0.7, '200 OK', C.green);
   // Scenario 2
-  route(IN, 8.7, 0.4, 'POST /refunds · $640', C.violet);
-  pk('core', 'db', 10.6, 10.95, 'read order #977', C.violet);
-  pk('db', 'core', 11.0, 11.35, 'order row', C.violet);
-  pk('core', 'support', 11.7, 12.1, 'email: review refund', C.amber);
-  pk('core', 'third', 12.2, 12.6, 'Stripe: hold $640', C.violet);
-  pk('core', 'db', 12.7, 13.05, 'write: pending_review', C.violet);
-  route(OUT, 13.1, 0.35, '202 Accepted', C.green);
+  route(IN, 11.2, 0.6, 'DELETE /users/88', C.ink);
+  pk('core', 'db', 13.85, 14.3, 'read roles: bob', C.ink);
+  pk('db', 'core', 14.35, 14.8, 'role = viewer', C.ink);
+  pk('core', 'obs', 15.2, 15.7, 'audit: denied', C.red);
+  route(OUT, 15.8, 0.5, '403 Forbidden', C.red);
   // Scenario 3
-  route(IN, 14.65, 0.4, 'DELETE /users/88', C.ink);
-  pk('core', 'db', 16.45, 16.8, 'read roles: bob', C.ink);
-  pk('db', 'core', 16.85, 17.15, 'role = viewer', C.ink);
-  pk('core', 'obs', 17.45, 17.85, 'audit: denied', C.red);
-  route(OUT, 17.9, 0.35, '403 Forbidden', C.red);
-  // Scenario 4
-  pk('obs', 'core', 19.9, 20.4, 'alert: p95 2.8 s', C.red);
-  pk('core', 'obs', 20.8, 21.15, 'query logs', C.blue);
-  pk('obs', 'core', 21.2, 21.55, 'traces', C.blue);
-  pk('core', 'deploy', 21.95, 22.35, 'rollback → v41', C.blue);
-  // Scenario 5
-  pk('team', 'github', 24.6, 25.15, 'git push', C.ink);
-  pk('github', 'core', 25.3, 25.75, 'new logic', C.ink);
-  pk('core', 'github', 26.0, 26.35, 'sandbox test', C.blue);
-  pk('github', 'core', 26.4, 26.75, '48/48 passed', C.green);
-  pk('core', 'deploy', 26.95, 27.3, 'deploy v43', C.green);
+  route(IN, 17.6, 0.5, 'POST /refunds · $640', C.violet);
+  pk('core', 'support', 20.4, 21.1, 'email: review refund', C.amber);
+  pk('core', 'third', 21.2, 21.9, 'Stripe: hold $640', C.violet);
+  pk('core', 'db', 22.0, 22.6, 'write: pending_review', C.violet);
+  route(OUT, 22.8, 0.6, '202 Accepted', C.green);
+  // Wide shot: ambient traffic shows the loop serving many requests at once
+  const side = [['db', true], ['third', false], ['obs', false], ['db', true], ['support', false]];
+  [25.0, 25.7, 26.4, 27.1, 27.8].forEach((s, i) => {
+    route(IN, s, 0.42, null, C.blue);
+    const [dst, back] = side[i];
+    pk('core', dst, s + 1.32, s + 1.72, null, C.blue);
+    if (back) pk(dst, 'core', s + 1.76, s + 2.16, null, C.blue);
+    route(OUT, s + 2.22, 0.42, null, C.green);
+  });
+
+  // Camera keyframes: world point (x, y) at screen centre, zoom z. Eased between keys; equal keys = hold.
+  const CAM = [
+    { t: 0.0,  x: 380,  y: 178, z: 2.15 },
+    { t: 2.3,  x: 380,  y: 178, z: 2.3 },
+    { t: 4.4,  x: 400,  y: 400, z: 1.45 },
+    { t: 5.3,  x: 880,  y: 495, z: 1.6 },
+    { t: 6.0,  x: 880,  y: 495, z: 1.62 },
+    { t: 6.8,  x: 880,  y: 640, z: 1.3 },
+    { t: 8.4,  x: 880,  y: 640, z: 1.3 },
+    { t: 9.3,  x: 590,  y: 640, z: 1.15 },
+    { t: 10.0, x: 590,  y: 640, z: 1.15 },
+    { t: 10.9, x: 560,  y: 520, z: 1.1 },
+    { t: 12.4, x: 560,  y: 520, z: 1.1 },
+    { t: 13.1, x: 880,  y: 590, z: 1.25 },
+    { t: 15.6, x: 880,  y: 590, z: 1.25 },
+    { t: 16.6, x: 560,  y: 520, z: 1.1 },
+    { t: 18.3, x: 560,  y: 520, z: 1.1 },
+    { t: 19.3, x: 1150, y: 590, z: 1.25 },
+    { t: 22.7, x: 1150, y: 590, z: 1.25 },
+    { t: 25.0, x: 960,  y: 540, z: 1.0 },
+    { t: 30.0, x: 960,  y: 540, z: 0.965 },
+  ];
+  function camAt(t) {
+    if (t <= CAM[0].t) return CAM[0];
+    for (let i = 0; i < CAM.length - 1; i++) {
+      const a = CAM[i], b = CAM[i + 1];
+      if (t <= b.t) {
+        const u = ease((t - a.t) / (b.t - a.t));
+        return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: Math.exp(lerp(Math.log(a.z), Math.log(b.z), u)) };
+      }
+    }
+    return CAM[CAM.length - 1];
+  }
+  const bandVis = t => 1 - ss(23.4, 24.7, t);
 
   const scenarioAt = t => SC.find(s => t >= s.t0 && t < s.t1) || null;
 
   // latency signal for the observability sparkline
   const latency = tau => {
     const base = 0.18 + 0.025 * Math.sin(tau * 6.1) + 0.018 * Math.sin(tau * 13.7 + 1.3) + 0.012 * Math.sin(tau * 29.3);
-    const spike = 2.62 * ss(19.0, 20.0, tau) * (1 - ss(22.4, 23.2, tau));
+    const spike = 0;
     const jitter = spike > 0.2 ? 0.18 * Math.sin(tau * 21.0) * ss(19.2, 20.0, tau) * (1 - ss(22.3, 22.8, tau)) : 0;
     return base + spike + jitter;
   };
-  const deployVersion = t => (t < 22.35 ? 'v42' : t < 27.3 ? 'v41' : 'v43');
+  const deployVersion = () => 'v42';
 
   // ---------- drawing primitives ----------
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
@@ -438,32 +461,16 @@
 
   function drawChips(ctx, t) {
     // deployment version
-    const dn = N.deploy, da = ss(1.4, 1.9, t);
+    const dn = N.deploy, da = 1;
     if (da > 0) {
       const v = deployVersion(t);
-      const flip = Math.max(t >= 22.35 ? 1 - ss(22.35, 22.95, t) : 0, t >= 27.3 ? 1 - ss(27.3, 27.9, t) : 0);
+      const flip = 0;
       ctx.save(); ctx.globalAlpha = da;
       const s = 1 + 0.12 * Math.sin(flip * Math.PI);
       ctx.translate(dn.x, dn.y + 64); ctx.scale(s, s);
       const w = pill(ctx, 8, 0, `live ${v}`, flip > 0 ? rgba(C.green, 0.16) : '#f1f5f9', C.ink, font(600, 14), 14, 26);
       ctx.beginPath(); ctx.arc(8 - w / 2 + 2, 0, 0, 0, 0); // noop anchor
       ctx.beginPath(); ctx.arc(-w / 2 + 2, 0, 5, 0, Math.PI * 2); ctx.fillStyle = C.green; ctx.fill();
-      ctx.restore();
-    }
-    // CI status (scenario 5 onward)
-    if (t >= 25.15) {
-      const gn = N.github;
-      const a = ss(25.15, 25.4, t) * (1 - ss(29.4, 29.9, t) * 0);
-      const done = t >= 26.75;
-      ctx.save(); ctx.globalAlpha = a;
-      const txt = done ? 'CI ✓ 48/48 passed' : 'CI running' + '.'.repeat(1 + (Math.floor(t * 4) % 3));
-      ctx.translate(gn.x, gn.y + 64);
-      ctx.font = font(600, 14);
-      const fixedW = ctx.measureText('CI ✓ 48/48 passed').width + 28;
-      rr(ctx, -fixedW / 2, -13, fixedW, 26, 13);
-      ctx.fillStyle = done ? rgba(C.green, 0.14) : rgba(C.amber, 0.14); ctx.fill();
-      ctx.fillStyle = done ? C.green : C.amber; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(txt, 0, 0.5); ctx.textBaseline = 'alphabetic';
       ctx.restore();
     }
     // current actor next to Users & Agents
@@ -487,7 +494,7 @@
     if (!s || !s.loop) return { active: false, time: null };
     const [a, b] = s.loop;
     if (t < a) return { active: false, time: null };
-    return { active: t < b, time: (Math.min(t, b) - a) * 0.62 };
+    return { active: t < b, time: (Math.min(t, b) - a) * 0.4 };
   }
 
   function drawStatusIcon(ctx, x, y, s, resolved, t) {
@@ -565,7 +572,7 @@
         if (t < tr.t) return;
         const a = ss(tr.t, tr.t + 0.22, t) * fo;
         const yy = y + 160 + i * 56 + (1 - ease(ss(tr.t, tr.t + 0.3, t))) * 12;
-        const resolved = t >= tr.t + 0.32;
+        const resolved = t >= tr.t + 0.45;
         ctx.globalAlpha = ap * a;
         drawStatusIcon(ctx, x + 40, yy + 15, tr.s, resolved, t);
         ctx.textAlign = 'left';
@@ -575,15 +582,6 @@
         ctx.fillStyle = C.muted; ctx.font = font(500, 13.5, MONO);
         ctx.fillText(tr.d, x + 64, yy + 41);
       });
-      ctx.globalAlpha = ap;
-    } else if (t < 2.5) {
-      const a = ss(1.2, 1.6, t);
-      ctx.globalAlpha = ap * a;
-      ctx.textAlign = 'center'; ctx.fillStyle = '#3b5bab'; ctx.font = font(500, 17);
-      const L = ['Every request runs one pass of the loop:', 'identity → access → state → integrations', '→ response body'];
-      L.forEach((l, i) => ctx.fillText(l, n.x, y + 270 + i * 30));
-      ctx.fillStyle = C.muted; ctx.font = font(500, 14);
-      ctx.fillText('Claude Code · Codex · Grok Bot', n.x, y + 380);
       ctx.globalAlpha = ap;
     }
 
@@ -618,8 +616,8 @@
       const uu = p.rev ? 1 - u : u;
       // comet trail
       const tail = p.rev ? Math.min(1, uu + 0.22) : Math.max(0, uu - 0.22);
-      ctx.strokeStyle = p.color; ctx.lineWidth = 4; ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = p.color; ctx.lineWidth = p.label ? 4 : 3; ctx.lineCap = 'round';
+      ctx.globalAlpha = p.label ? 0.9 : 0.6;
       curve(ctx, p.e, Math.min(uu, tail), Math.max(uu, tail));
       ctx.globalAlpha = 1;
       const [px, py] = qpt(p.e, uu);
@@ -628,13 +626,14 @@
       ctx.save();
       ctx.globalAlpha = fade;
       ctx.shadowColor = rgba(p.color, 0.35); ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
-      pill(ctx, px, py, p.label, p.color, '#ffffff', font(600, 14.5), 13, 30);
+      if (p.label) pill(ctx, px, py, p.label, p.color, '#ffffff', font(600, 14.5), 13, 30);
+      else { ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
       ctx.restore();
     }
   }
 
   function drawInspector(ctx, t) {
-    const a0 = ss(1.5, 2.0, t);
+    const a0 = 1;
     if (a0 <= 0) return;
     const x = 40, y = 688, w = 520, h = 352;
     ctx.save();
@@ -653,7 +652,7 @@
     const ins = s && s.insp;
     if (!ins) {
       ctx.fillStyle = C.faint; ctx.font = font(500, 16);
-      const msg = t < 2.5 ? 'Waiting for the next request…' : '';
+      const msg = '';
       ctx.fillText(msg, x + 24, y + 104);
       ctx.restore();
       return;
@@ -705,87 +704,80 @@
     ctx.restore();
   }
 
-  function drawBanner(ctx, t) {
-    for (const s of SC) {
-      const a = ss(s.t0, s.t0 + 0.3, t) * (1 - ss(s.t1 - 0.25, s.t1, t));
-      if (a <= 0) continue;
-      ctx.save();
-      ctx.globalAlpha = a;
-      const dy = (1 - ease(ss(s.t0, s.t0 + 0.35, t))) * 10;
-      ctx.textAlign = 'center';
-      ctx.font = font(700, 13); ctx.letterSpacing = '2px';
-      const cw = ctx.measureText(s.chip).width + 26;
-      rr(ctx, 880 - cw / 2, 30 + dy, cw, 26, 13); ctx.fillStyle = rgba(C.blue, 0.1); ctx.fill();
-      ctx.fillStyle = C.blue; ctx.textBaseline = 'middle'; ctx.fillText(s.chip, 880 + 1, 43.5 + dy); ctx.textBaseline = 'alphabetic';
-      ctx.letterSpacing = '0px';
-      ctx.fillStyle = C.ink; ctx.font = font(700, 32);
-      ctx.fillText(s.title, 880, 100 + dy);
-      ctx.restore();
-    }
+  // World-space title revealed once the camera has pulled back.
+  function drawFinalTitle(ctx, t) {
+    const a = ss(25.2, 26.0, t);
+    if (a <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    const dy = (1 - ease(a)) * 10;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = C.ink; ctx.font = font(700, 32);
+    ctx.fillText('Every request is one pass of the loop', 880, 78 + dy);
+    ctx.fillStyle = C.muted; ctx.font = font(500, 17);
+    ctx.fillText('identity  →  access  →  state  →  integrations  →  response', 880, 108 + dy);
+    ctx.restore();
   }
 
-  function drawChrome(ctx, t) {
-    const a = ss(0.0, 0.5, t);
-    ctx.save(); ctx.globalAlpha = a;
+  function drawChrome(ctx) {
+    ctx.save();
     ctx.textAlign = 'left'; ctx.fillStyle = C.ink; ctx.font = font(800, 16); ctx.letterSpacing = '2px';
     ctx.fillText('INTELLIGENT APP', 40, 50);
     ctx.letterSpacing = '0px';
     ctx.fillStyle = C.muted; ctx.font = font(500, 14);
     ctx.fillText('request lifecycle', 40, 72);
-    // scenario progress
-    const segs = SC.filter(s => s.tab);
-    const x0 = 1010, x1 = 1880, gap = 14, sw = (x1 - x0 - gap * (segs.length - 1)) / segs.length;
-    segs.forEach((s, i) => {
-      const sx = x0 + i * (sw + gap);
-      const f = clamp((t - s.t0) / (s.t1 - s.t0));
-      const cur = t >= s.t0 && t < s.t1;
-      rr(ctx, sx, 1040, sw, 5, 2.5); ctx.fillStyle = '#e2e8f0'; ctx.fill();
-      if (f > 0) { rr(ctx, sx, 1040, Math.max(5, sw * f), 5, 2.5); ctx.fillStyle = cur ? C.blue : '#93c5fd'; ctx.fill(); }
-      ctx.textAlign = 'left'; ctx.font = font(cur ? 700 : 500, 13);
-      ctx.fillStyle = cur ? C.ink : C.faint;
-      ctx.fillText(`${i + 1}  ${s.tab}`, sx, 1028);
-    });
     ctx.restore();
   }
 
-  function drawOutro(ctx, t) {
-    const a = ss(28.0, 28.5, t);
-    if (a <= 0) return;
+  // Screen-space caption band (lower third) shown while the camera is zoomed in.
+  function drawBand(ctx, t) {
+    const b = bandVis(t);
+    if (b <= 0) return;
+    const bh = 120, y0 = H - bh * ease(b);
     ctx.save();
-    ctx.fillStyle = `rgba(255,255,255,${0.94 * a})`;
-    ctx.fillRect(0, 0, W, H);
-    const dy = (1 - ease(a)) * 16;
-    ctx.globalAlpha = a;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = C.ink; ctx.font = font(800, 56);
-    ctx.fillText('Every request is one pass of the loop.', W / 2, 430 + dy);
-    // flow chips
-    const items = ['Request', 'Identity', 'Access', 'State', 'Integrations', 'Response'];
-    ctx.font = font(600, 22);
-    const widths = items.map(s => ctx.measureText(s).width + 40);
-    const arrowW = 46;
-    const total = widths.reduce((p, c) => p + c, 0) + arrowW * (items.length - 1);
-    let cx = W / 2 - total / 2;
-    items.forEach((s, i) => {
-      const ia = ss(28.15 + i * 0.1, 28.45 + i * 0.1, t);
-      ctx.globalAlpha = a * ia;
-      const first = i === 0, last = i === items.length - 1;
-      const bg = first ? C.blue : last ? C.green : C.blueSoft;
-      const fg = first || last ? '#fff' : C.blueDeep;
-      rr(ctx, cx, 492 + dy, widths[i], 46, 23); ctx.fillStyle = bg; ctx.fill();
-      if (!first && !last) { ctx.strokeStyle = rgba(C.blueEdge, 0.4); ctx.lineWidth = 1.5; ctx.stroke(); }
-      ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.fillText(s, cx + widths[i] / 2, 515.5 + dy); ctx.textBaseline = 'alphabetic';
-      cx += widths[i];
-      if (!last) {
-        ctx.strokeStyle = C.faint; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(cx + 10, 515 + dy); ctx.lineTo(cx + arrowW - 12, 515 + dy); ctx.stroke();
-        arrow(ctx, cx + arrowW - 8, 515 + dy, 1, 0, 10, C.faint);
-        cx += arrowW;
-      }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, y0, W, bh + 2);
+    ctx.fillStyle = C.hair; ctx.fillRect(0, y0, W, 1.5);
+    const cy = y0 + bh / 2;
+
+    // scenario chip + title, cross-fading between scenarios
+    for (const s of SC) {
+      const a = ss(s.t0 - 0.01, s.t0 + 0.4, t) * (1 - ss(s.t1 - 0.4, s.t1, t));
+      if (a <= 0) continue;
+      ctx.globalAlpha = a;
+      const dy = (1 - ease(ss(s.t0, s.t0 + 0.45, t))) * 8;
+      ctx.font = font(700, 13); ctx.letterSpacing = '1.5px';
+      const chip = `SCENARIO ${s.n} / ${SC.length}`;
+      const cw = ctx.measureText(chip).width + 24;
+      rr(ctx, 64, cy - 36 + dy, cw, 24, 12); ctx.fillStyle = rgba(C.blue, 0.1); ctx.fill();
+      ctx.fillStyle = C.blue; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(chip, 76, cy - 23.5 + dy);
+      ctx.letterSpacing = '0px'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = C.ink; ctx.font = font(700, 28);
+      ctx.fillText(s.title, 64, cy + 26 + dy);
+      // narration: one sentence per step
+      s.narr.forEach((n, i) => {
+        const next = s.narr[i + 1];
+        const na = ss(n.t, n.t + 0.4, t) * (next ? 1 - ss(next.t - 0.05, next.t + 0.25, t) : 1);
+        if (na <= 0) return;
+        ctx.globalAlpha = a * na;
+        const ndy = (1 - ease(ss(n.t, n.t + 0.45, t))) * 10;
+        ctx.fillStyle = C.text; ctx.font = font(500, 23);
+        ctx.fillText(n.x, 640, cy + 9 + ndy);
+      });
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.hair; ctx.fillRect(608, cy - 30, 1.5, 60);
+
+    // progress
+    const x1 = W - 64, sw = 72, gap = 10;
+    SC.forEach((s, i) => {
+      const sx = x1 - (SC.length - i) * sw - (SC.length - 1 - i) * gap;
+      const end = Math.min(s.t1, 23.4);
+      const f = clamp((t - s.t0) / (end - s.t0));
+      rr(ctx, sx, cy - 2, sw, 4, 2); ctx.fillStyle = '#e2e8f0'; ctx.fill();
+      if (f > 0) { rr(ctx, sx, cy - 2, Math.max(4, sw * f), 4, 2); ctx.fillStyle = f < 1 ? C.blue : '#93c5fd'; ctx.fill(); }
     });
-    ctx.globalAlpha = a * ss(28.6, 29.0, t);
-    ctx.fillStyle = C.muted; ctx.font = font(500, 24);
-    ctx.fillText('The app’s refresh rate is how fast the model completes each loop.', W / 2, 610 + dy);
     ctx.restore();
   }
 
@@ -795,8 +787,13 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
     ctx.textBaseline = 'alphabetic';
-    drawChrome(ctx, t);
-    drawBanner(ctx, t);
+
+    const cam = camAt(t);
+    const scy = H / 2 - 60 * bandVis(t); // keep the subject centred above the caption band
+    ctx.save();
+    ctx.translate(W / 2, scy); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+    drawChrome(ctx);
+    drawFinalTitle(ctx, t);
     drawEdges(ctx, t);
     drawSimpleNodes(ctx, t);
     drawQueue(ctx, t);
@@ -806,7 +803,12 @@
     drawChips(ctx, t);
     drawInspector(ctx, t);
     drawPackets(ctx, t);
-    drawOutro(ctx, t);
+    ctx.restore();
+
+    drawBand(ctx, t);
+    // fade up from white
+    const f = 1 - ss(0, 0.8, t);
+    if (f > 0) { ctx.fillStyle = `rgba(255,255,255,${f})`; ctx.fillRect(0, 0, W, H); }
     ctx.restore();
   }
 
