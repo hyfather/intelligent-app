@@ -19,7 +19,8 @@ export function dropStore(): ObjectStore {
   if (!drop) {
     if (useFs()) drop = new FsStore(path.join(process.cwd(), ".data", "drop"));
     else {
-      const t = process.env.DROP_BLOB_TOKEN;
+      // Connecting the store in the Vercel dashboard with prefix DROP creates DROP_READ_WRITE_TOKEN.
+      const t = process.env.DROP_BLOB_TOKEN ?? process.env.DROP_READ_WRITE_TOKEN;
       if (!t) throw new Error("DROP_BLOB_TOKEN missing");
       drop = new BlobStore(t);
     }
@@ -32,7 +33,8 @@ export function viewsReader(): Pick<ObjectStore, "get"> {
   if (!views) {
     if (useFs()) views = new FsStore(path.join(process.cwd(), ".data", "views"));
     else {
-      const t = process.env.VIEWS_BLOB_READ;
+      // Connecting the store with prefix VIEWS creates VIEWS_READ_WRITE_TOKEN. The app only calls get() with it.
+      const t = process.env.VIEWS_BLOB_READ ?? process.env.VIEWS_READ_WRITE_TOKEN;
       if (!t) throw new Error("VIEWS_BLOB_READ missing");
       views = new BlobStore(t);
     }
