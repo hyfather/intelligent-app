@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Intelligent App Lifecycle</title>
+<title>The Intelligent App</title>
 <style>
+  @font-face { font-family: "Excalifont"; src: url("fonts/Excalifont-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Instrument Serif"; font-style: normal; src: url("fonts/InstrumentSerif-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Instrument Serif"; font-style: italic; src: url("fonts/InstrumentSerif-Italic.woff2") format("woff2"); }
   html, body { margin: 0; height: 100%; background: #ffffff; }
   body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
   canvas { width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; }
@@ -23,6 +26,12 @@
   canvas.width = W * dpr; canvas.height = H * dpr;
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
+
+  window.loadFonts = () => Promise.all([
+    document.fonts.load('30px Excalifont'),
+    document.fonts.load('46px "Instrument Serif"'),
+    document.fonts.load('italic 46px "Instrument Serif"'),
+  ]);
 
   // Frame-exact hook used by render.mjs
   window.drawFrame = t => drawScene(ctx, t);
@@ -43,7 +52,7 @@
       drawScene(ctx, t);
       requestAnimationFrame(tick);
     };
-    document.fonts.ready.then(() => requestAnimationFrame(n => { last = n; tick(n); }));
+    window.loadFonts().then(() => requestAnimationFrame(n => { last = n; tick(n); }));
   }
 </script>
 </body>
