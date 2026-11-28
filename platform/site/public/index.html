@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guestbook</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1d1c1a; --muted:#6b6862; --line:#e5e2db; --accent:#b4532a; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161513; --fg:#ece9e2; --muted:#9a968d; --line:#2c2a26; --accent:#e08a5e; --card:#1e1d1a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+  form, .summary, .entry { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  form { display: grid; gap: 10px; margin-bottom: 20px; }
+  input, textarea { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; }
+  textarea { min-height: 80px; resize: vertical; }
+  button { font: inherit; border: 0; border-radius: 6px; padding: 9px 14px; background: var(--accent); color: #fff; cursor: pointer; justify-self: start; }
+  button:disabled { opacity: .6; cursor: progress; }
+  .status { font-size: 14px; color: var(--muted); min-height: 1.5em; }
+  .summary { margin-bottom: 20px; font-style: italic; color: var(--muted); }
+  .entry { margin-bottom: 10px; }
+  .entry .who { font-weight: 600; }
+  .entry time { color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .entry p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .more { display:block; margin: 16px auto 0; background: transparent; color: var(--accent); border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Guestbook</h1>
+  <p class="sub">Every request here is handled by an AI agent. Writes take a few seconds.</p>
+  <form id="f">
+    <input name="name" placeholder="Your name" maxlength="40" required>
+    <textarea name="message" placeholder="Say something nice" maxlength="500" required></textarea>
+    <button>Sign the guestbook</button>
+    <div class="status" id="status" role="status"></div>
+  </form>
+  <div class="summary" id="summary">Summarising the guestbook…</div>
+  <div id="entries"></div>
+  <button class="more" id="more" hidden>Older entries</button>
+</main>
+<script>
+// Calls the agent-backed API. A slow answer comes back as 202 + a job URL; poll it.
+async function api(path, init = {}) {
+  let res = await fetch(path, init);
+  while (res.status === 202) {
+    const { poll } = await res.clone().json().catch(() => ({}));
+    if (!poll) break;
+    res = await fetch(poll + "?wait=25");
+  }
+  const body = await res.json().catch(() => ({}));
+  return { status: res.status, body };
+}
+
+const $ = (id) => document.getElementById(id);
+let next = null;
+
+function render(list, append) {
+  const box = $("entries");
+  if (!append) box.textContent = "";
+  for (const e of list) {
+    const d = document.createElement("div"); d.className = "entry";
+    const who = document.createElement("span"); who.className = "who"; who.textContent = e.name;
+    const t = document.createElement("time"); t.textContent = new Date(e.created_at).toLocaleString();
+    const p = document.createElement("p"); p.textContent = e.message;
+    d.append(who, t, p); box.append(d);
+  }
+}
+
+async function load(append) {
+  const r = await api("/api/entries" + (append && next ? "?before=" + encodeURIComponent(next) : ""));
+  if (r.status !== 200) return;
+  render(r.body.entries || [], append);
+  next = r.body.next; $("more").hidden = !next;
+}
+
+$("more").onclick = () => load(true);
+$("f").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const f = ev.target, btn = f.querySelector("button");
+  btn.disabled = true; $("status").textContent = "The agent is reading your message…";
+  const r = await api("/api/entries", {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+    body: JSON.stringify({ name: f.name.value, message: f.message.value }),
+  });
+  btn.disabled = false;
+  if (r.status === 201) { f.reset(); $("status").textContent = "Thanks for signing!"; load(false); }
+  else $("status").textContent = r.body.message || r.body.error || "Something went wrong (" + r.status + ").";
+};
+
+load(false);
+api("/api/summary").then((r) => { $("summary").textContent = r.body.summary || ""; $("summary").hidden = !r.body.summary; });
+</script>
+</body>
+</html>

@@ -1,3 +1,14 @@
+# intelligent-app
+
+Web apps whose business logic runs in an AI agent loop.
+
+- **[`platform/`](platform/README.md)**: the general runtime, for one EC2 instance. nginx buffers and
+  caches requests, a Node gateway queues them, and a pool of pre-warmed Claude Code processes
+  handles each request as an agent with transactional state, sandboxed integrations, escalation to
+  humans, and a scheduled ops agent that keeps the site up. Clone, run
+  `sudo platform/deploy/setup.sh`, done.
+- **Break the Vault** (below): the first demo, built for Vercel with a scheduled Claude loop.
+
 # Break the Vault
 
 A live demo of [Stop exposing production code to the internet](#): a public app whose business logic
