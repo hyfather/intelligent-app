@@ -1,4 +1,31 @@
-# The Intelligent App: animated explainer
+# The Intelligent App
+
+`the-intelligent-app.mp4` is a two-and-a-half-minute film about a web app run by a model in a loop. The premise: people build the product; the loop runs the site and keeps it safe. It is flat motion graphics: solid shapes, one accent colour, very large type, one idea on screen at a time.
+
+| Scene | What happens |
+|---|---|
+| 1 | Someone asks, the app answers. |
+| 2 | Ordinary apps plan every answer in advance, in code. Here a model reads each request and decides. |
+| 3 | Alice asks for her order. The loop asks three things, then writes the reply. |
+| 4 | The same login arrives from the other side of the world. The loop notices and asks for proof. |
+| 5 | An AI agent places an order. The loop reaches a payment vendor through a narrow window. |
+| 6 | People write the rules of the business. The loop carries them out. |
+| 7 | Errors climb and customers write in after a release. The loop undoes it. |
+| 8 | Many requests, one loop. |
+
+- `film/index.html` is a live preview that plays in a browser and loops. Space pauses it and the arrow keys skip five seconds.
+- `film/scene.js` holds the drawing code and the timeline; every frame depends only on the time `t`.
+- `film/render.mjs` captures each frame with Playwright and encodes the MP4 with ffmpeg:
+
+```bash
+node film/render.mjs
+```
+
+- `film/fonts/` holds Bricolage Grotesque, under the SIL Open Font License 1.1.
+
+The sections below describe the earlier hand-drawn version and the detection coverage page, which are kept in the repository.
+
+## Earlier version: hand-drawn explainer
 
 `intelligent-app-request-lifecycle.mp4` is a hand-drawn explainer of a web app whose core is an agentic loop, about 2 minutes 25 seconds at 1080p. It is drawn in the style of the original whiteboard sketch: ink lines that draw themselves on, handwritten labels, and one caption at a time along the bottom.
 

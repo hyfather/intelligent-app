@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Intelligent App</title>
+<style>
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 500; src: url("fonts/BricolageGrotesque-500.woff2") format("woff2"); }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 600; src: url("fonts/BricolageGrotesque-600.woff2") format("woff2"); }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 700; src: url("fonts/BricolageGrotesque-700.woff2") format("woff2"); }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 800; src: url("fonts/BricolageGrotesque-800.woff2") format("woff2"); }
+  html, body { margin: 0; height: 100%; background: #ffffff; }
+  body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  canvas { width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; }
+  body.render canvas { width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="scene.js"></script>
+<script>
+  const { W, H, DUR, drawScene } = window.SCENE;
+  const canvas = document.getElementById('c');
+  const params = new URLSearchParams(location.search);
+  const renderMode = params.has('render');
+  const dpr = renderMode ? 1 : Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  window.loadFonts = () => Promise.all([500, 600, 700, 800].map(w => document.fonts.load(`${w} 40px "Bricolage Grotesque"`)));
+
+  // Frame-exact hook used by render.mjs
+  window.drawFrame = t => drawScene(ctx, t);
+
+  if (renderMode) {
+    document.body.classList.add('render');
+  } else {
+    // Real-time preview: loops; space pauses, arrows skip five seconds.
+    let t = Number(params.get('t') || 0), paused = false, last = performance.now();
+    addEventListener('keydown', e => {
+      if (e.code === 'Space') paused = !paused;
+      if (e.code === 'ArrowRight') t = Math.min(DUR - 0.01, t + 5);
+      if (e.code === 'ArrowLeft') t = Math.max(0, t - 5);
+    });
+    const tick = now => {
+      if (!paused) t = (t + (now - last) / 1000) % DUR;
+      last = now;
+      drawScene(ctx, t);
+      requestAnimationFrame(tick);
+    };
+    window.loadFonts().then(() => requestAnimationFrame(n => { last = n; tick(n); }));
+  }
+</script>
+</body>
+</html>
