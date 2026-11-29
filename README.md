@@ -12,6 +12,23 @@ The message: people build the product; the loop runs the site and keeps it safe.
 6. Keeping the site up: Observability, the Support Portal and Deployment appear. Errors rise, trouble reports are pulled in from the support portal, both point to the latest release, and the loop rolls production back.
 7. The camera pulls back to the whole diagram.
 
+## Detection coverage page
+
+`detection-coverage.html` asks which detection rules the loop catches. It sorts all 3,164 rules in SigmaHQ's core rule set by the log each one reads:
+
+- 30 are caught by the loop: it sees the same request, error or query the rule reads.
+- 61 are sign-in rules for identity providers; the loop makes the same call for the app's own users.
+- 215 read audit logs of systems the loop acts on, so they become the check on the loop.
+- 2,858 read logs that never pass through the loop.
+
+The page is generated from a Sigma checkout (read as data only). The counts above are for commit `ddf1d4f` (2026-11-28):
+
+```bash
+python3 -I tools/sigma_coverage.py /path/to/sigma
+```
+
+Rule titles, descriptions and authors are quoted from the Sigma rules, which are released under the Detection Rule License 1.1.
+
 ## Files
 
 - `animation/index.html` is a live preview that plays in a browser and loops. Space pauses it and the arrow keys skip back or forward.
